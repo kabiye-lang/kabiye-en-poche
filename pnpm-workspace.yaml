@@ -59,3 +59,7 @@ overrides:
   # GHSA-m9gg-hp2v-232j and GHSA-f596-whhp-79r4. Tilde keeps 1.13.x, which still uses
   # @grpc/proto-loader ^0.7 like firestore itself (1.14 pulls a second copy, 0.8).
   '@firebase/firestore>@grpc/grpc-js': '~1.13.6'
+  # miniflare 5.x beta and @cloudflare/vite-plugin 2.0.0-rc.8 pin ws to exactly 8.21.0.
+  # No 8.21.x fix exists for GHSA-37g9-w4hg-h9qr (Dec 2026). Drop the entry once cf's
+  # packages pin 8.23.0 or later.
+  'ws@>=8.0.0 <8.23.0': '^8.23.0'
