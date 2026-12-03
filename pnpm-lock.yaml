@@ -229,8 +229,8 @@ importers:
         specifier: ^5.15.7
         version: 5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
       ra-supabase:
-        specifier: ^3.5.2
-        version: 3.5.2(36ff05d4c53fceee094db4c6bb75b034)
+        specifier: ^4.0.0
+        version: 4.0.0(36ff05d4c53fceee094db4c6bb75b034)
       react:
         specifier: ^19.2.8
         version: 19.3.0
@@ -7569,16 +7569,16 @@ packages:
   ra-language-english@5.15.7:
     resolution: {integrity: sha512-VDSrT53SaQEvUUA1Rfq+RfqCNCGxGd2K+/2BsBJFuZ61BlYM5S57aOB/AL10QPUmJqrkiRbAEoQDQ/BuSDE1BA==}
 
-  ra-supabase-core@3.5.2:
-    resolution: {integrity: sha512-jF5qnmS6ttuNbClR9oCgJFnb6bnZdUwAaEKvYUeQRSvfsNlKabMibQyt/VQaL5tW5Lv6QChfnGV5KZ/dEJt20g==}
+  ra-supabase-core@4.0.0:
+    resolution: {integrity: sha512-zBTP3WmOu99UmEvzBgTu7U7ZgFU7qnlajiW0vo0PxQAnV14Y3Eh15y6jt92r116KgUUkFOusocwEZfau51E3RQ==}
     peerDependencies:
       ra-core: ^5.8.0
 
-  ra-supabase-language-english@3.5.0:
-    resolution: {integrity: sha512-4NTPYFD9skhFK1iKft61zjM5ok2P3ngQw6Mysu1lgG/RzEWlXFzpEX2MFdvzaF3LkrIbz2jG4OxhDOnKBmqRTQ==}
+  ra-supabase-language-english@4.0.0:
+    resolution: {integrity: sha512-xMEfV2Xm6kzdA5MjcjKS4XmnXbd1anLMUDG1FMAkMxzkd5ljwFNRkNzTTFoALb/PMmLlp2EfgzVAQKteWzgqwg==}
 
-  ra-supabase-ui-materialui@3.5.2:
-    resolution: {integrity: sha512-v5u9ly1sUGuGXwM7nhFjuTZPg8hUR1gaBerHtEfLuz38skNdUXkpxgyzFSX2RvgLQDVZS7gPgW7RLPHWscxG8w==}
+  ra-supabase-ui-materialui@4.0.0:
+    resolution: {integrity: sha512-w3hLQ4jPs7IwMpN0An2kGKn0tba+ZtTdumcd60oNyVb5vcEqhea3Eo9gmG9qdw/9FPfJZj13DxZBHgede8OIng==}
     peerDependencies:
       '@mui/icons-material': ^5.16.12 || ^6.0.0 || ^7.0.0
       '@mui/material': ^5.16.12 || ^6.0.0 || ^7.0.0
@@ -7589,8 +7589,8 @@ packages:
       react-dom: ^18.0.0 || ^19.0.0
       react-router: ^6.28.1 || ^7.1.1
 
-  ra-supabase@3.5.2:
-    resolution: {integrity: sha512-CjFDU7S1gDUyBzTsr7/c7uNMRZ+PfavO7ahU/tgKz4ebrDQauFXNp49Q34V+wlr9wibNQ5M3IvfImJd3Vw6BqQ==}
+  ra-supabase@4.0.0:
+    resolution: {integrity: sha512-QL38MaoE+GVwdqSS9fu+zaAklAvKj6agGV+2YfRw+kgOAObf/59lIbtI/ks/q24hqVRuZN+hQAg/Zd42tyCHRg==}
 
   ra-ui-materialui@5.15.7:
     resolution: {integrity: sha512-V5rzO16EWdvcrj4/EMIaUQlPwWkUiu9U8JxZCnjP9UtBUgEJU2eyLhsJ5xZc2yevYcLWTiBbJ1pKDaPRAeWpLQ==}
@@ -17159,7 +17159,7 @@ snapshots:
       - react-router
       - react-router-dom
 
-  ra-supabase-core@3.5.2(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)):
+  ra-supabase-core@4.0.0(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)):
     dependencies:
       '@raphiniert/ra-data-postgrest': 2.5.1(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
       '@supabase/supabase-js': 2.116.0
@@ -17168,15 +17168,15 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  ra-supabase-language-english@3.5.0: {}
+  ra-supabase-language-english@4.0.0: {}
 
-  ra-supabase-ui-materialui@3.5.2(36ff05d4c53fceee094db4c6bb75b034):
+  ra-supabase-ui-materialui@4.0.0(36ff05d4c53fceee094db4c6bb75b034):
     dependencies:
       '@mui/icons-material': 7.3.11(@mui/material@7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@types/react@19.3.0)(react@19.3.0)
       '@mui/material': 7.3.11(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@supabase/supabase-js': 2.116.0
       ra-core: 5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
-      ra-supabase-core: 3.5.2(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
+      ra-supabase-core: 4.0.0(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
       ra-ui-materialui: 5.15.7(c5ed4c9b7b127d6638cb3e82b6ecfd69)
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
@@ -17184,11 +17184,11 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  ra-supabase@3.5.2(36ff05d4c53fceee094db4c6bb75b034):
+  ra-supabase@4.0.0(36ff05d4c53fceee094db4c6bb75b034):
     dependencies:
-      ra-supabase-core: 3.5.2(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
-      ra-supabase-language-english: 3.5.0
-      ra-supabase-ui-materialui: 3.5.2(36ff05d4c53fceee094db4c6bb75b034)
+      ra-supabase-core: 4.0.0(ra-core@5.15.7(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.0))(react-router-dom@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
+      ra-supabase-language-english: 4.0.0
+      ra-supabase-ui-materialui: 4.0.0(36ff05d4c53fceee094db4c6bb75b034)
     transitivePeerDependencies:
       - '@mui/icons-material'
       - '@mui/material'
