@@ -7,7 +7,7 @@ admin panel and its website.
 |---|---|
 | `mobile/` | Expo app (Expo Router, Uniwind, Lingui, Supabase); iOS on TestFlight |
 | `admin/` | React-admin panel for lessons, alphabet and audio (Vite; deployed with `cf`) |
-| `website/` | The site (React + Vite; deployed with `wrangler`) |
+| `website/` | The site (React + Vite; deployed with `cf`) |
 | `supabase/` | The `upload-audio` edge function |
 
 The dictionary data and the lessons come from the content pipeline in the sibling
