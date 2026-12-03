@@ -38,3 +38,6 @@ certificates/
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# cf build output (Build Output v1)
+.cloudflare/

@@ -244,13 +244,19 @@ jobs:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           fail-on-cache-miss: true
+      - name: Type check
+        working-directory: website
+        run: pnpm run check-types
       - name: Build
         working-directory: website
-        run: pnpm run build
+        run: pnpm exec cf build --mode ${{ needs.resolve.outputs.cf_mode }}
+        env:
+          CF_SEND_TELEMETRY: "false"
       - name: Deploy
         working-directory: website
-        run: pnpm exec wrangler deploy ${{ needs.resolve.outputs.wrangler_env }} --minify
+        run: pnpm exec cf deploy --prebuilt --mode ${{ needs.resolve.outputs.cf_mode }}
         env:
+          CF_SEND_TELEMETRY: "false"
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
