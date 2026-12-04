@@ -48,7 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       env_name:     ${{ steps.pick.outputs.env_name }}
-      wrangler_env: ${{ steps.pick.outputs.wrangler_env }}
       cf_mode:      ${{ steps.pick.outputs.cf_mode }}
       admin:        ${{ steps.services.outputs.admin }}
       website:      ${{ steps.services.outputs.website }}
@@ -64,21 +63,17 @@ jobs:
           if [[ "${{ github.event_name }}" == "push" ]]; then
             if [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
               echo "env_name=staging"           >> $GITHUB_OUTPUT
-              echo "wrangler_env=--env staging" >> $GITHUB_OUTPUT
               echo "cf_mode=staging"              >> $GITHUB_OUTPUT
             else
               echo "env_name=production"           >> $GITHUB_OUTPUT
-              echo "wrangler_env=--env production" >> $GITHUB_OUTPUT
               echo "cf_mode=production"           >> $GITHUB_OUTPUT
             fi
           else
             if [[ "${{ github.event.inputs.environment }}" == "production" ]]; then
               echo "env_name=production"           >> $GITHUB_OUTPUT
-              echo "wrangler_env=--env production" >> $GITHUB_OUTPUT
               echo "cf_mode=production"           >> $GITHUB_OUTPUT
             else
               echo "env_name=staging"           >> $GITHUB_OUTPUT
-              echo "wrangler_env=--env staging" >> $GITHUB_OUTPUT
               echo "cf_mode=staging"              >> $GITHUB_OUTPUT
             fi
           fi
