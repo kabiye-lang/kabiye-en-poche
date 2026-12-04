@@ -12,10 +12,9 @@
   ],
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
-  "prCreation": "not-pending",
-  "prNotPendingHours": 96,
-  "prConcurrentLimit": 8,
-  "prHourlyLimit": 2,
+  "prCreation": "immediate",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": [
