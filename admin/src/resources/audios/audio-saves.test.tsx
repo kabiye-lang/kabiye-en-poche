@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { DataProvider, RaRecord } from 'react-admin'
 
-import { act } from 'react'
+import { act, lazy } from 'react'
 import { Admin, memoryStore, Resource } from 'react-admin'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -114,7 +114,7 @@ async function render(element: ReactNode) {
 }
 
 /** The fake implements only the methods these screens call. Returns the update spy. */
-async function renderAdmin(path: string) {
+async function renderAdmin(path: string, List: ComponentType = () => <p>The list</p>) {
   const update = vi.fn(async (_resource: string, params: { data: RaRecord }) => ({
     data: { ...row, ...params.data },
   }))
@@ -131,7 +131,7 @@ async function renderAdmin(path: string) {
         store={memoryStore()}
         i18nProvider={polyglotI18nProvider(() => englishMessages, 'en')}
       >
-        <Resource name="audios" list={() => <p>The list</p>} create={AudioCreate} edit={AudioEdit} />
+        <Resource name="audios" list={List} create={AudioCreate} edit={AudioEdit} />
       </Admin>
     </MemoryRouter>
   )
@@ -211,6 +211,29 @@ describe('a double click on a save button', () => {
     })
     expect(checkApproval).toHaveBeenCalled()
     await act(async () => approve(null))
+    await waitFor(() => byText('p', 'The list'), 'the list')
+
+    expect(uploadAudio).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts no second upload after the save, while the create page is still on screen', async () => {
+    // React keeps the create page until the list can render: hold the list back to stay in that moment.
+    let showList = () => {}
+    const ready = new Promise<void>((resolve) => (showList = resolve))
+    const List = lazy(async () => {
+      await ready
+      return { default: () => <p>The list</p> }
+    })
+    await renderAdmin('/audios/create', List)
+    await click(await button('Upload file'))
+    await chooseFile(new File(['x'], 'take.wav', { type: 'audio/wav' }))
+    await type(await placeholder('Comma-separated tags'), 'test')
+    const create = await button('Create')
+    await click(create)
+    await waitFor(() => document.body.textContent?.includes('Element created'), 'the notification')
+    expect(create.isConnected).toBe(true)
+    await click(create)
+    await act(async () => showList())
     await waitFor(() => byText('p', 'The list'), 'the list')
 
     expect(uploadAudio).toHaveBeenCalledTimes(1)
