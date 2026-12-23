@@ -22,6 +22,11 @@ describe('multipleChoiceError', () => {
     ['no options', { correct_answer: 'keɖe' }, 'Options are required (kbp, en, or fr)'],
     ['empty options', { options: { kbp: [] }, correct_answer: 'keɖe' }, 'At least one set of options is required'],
     [
+      'options that are not a list',
+      { options: { 0: 'keɖe', kbp }, correct_answer: 'keɖe' },
+      'The options of each language must be a list',
+    ],
+    [
       'a text that is no option',
       { options: { kbp }, correct_answer: 'one' },
       'The correct answer must be the same as one of the options',

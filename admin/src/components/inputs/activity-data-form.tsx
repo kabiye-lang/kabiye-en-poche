@@ -444,7 +444,10 @@ function FillBlankFields({ data, onChange }: { data: ActivityData; onChange: (d:
 }
 
 function MultipleChoiceFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
-  const opts = (data.options ?? {}) as Record<string, string[]>
+  // Another activity type stores a flat list: spreading it would leave numeric keys next to the languages.
+  const opts = (
+    data.options && typeof data.options === 'object' && !Array.isArray(data.options) ? data.options : {}
+  ) as Record<string, string[]>
   const correct = answersByLanguage(data)
 
   const updOpts = (lang: string, v: string[]) => onChange({ ...data, options: { ...opts, [lang]: v } })

@@ -49,6 +49,8 @@ export function multipleChoiceError(data: MultipleChoiceData): string | undefine
   if (!options || typeof options !== 'object') return 'Options are required (kbp, en, or fr)'
   const hasOptions = [options.kbp, options.en, options.fr].some((list) => (list?.length ?? 0) > 0)
   if (!hasOptions) return 'At least one set of options is required'
+  if (Object.values(options).some((list) => list != null && !Array.isArray(list)))
+    return 'The options of each language must be a list'
 
   const answer = data.correct_answer
   const lists = optionLists(data)
