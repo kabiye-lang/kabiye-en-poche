@@ -19,6 +19,7 @@ import {
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { AudioUrlInput } from '@/components/inputs/audio-url-input'
 import { MarkdownInput } from '@/components/inputs/markdown-input'
+import { requiredText } from '@/lib/required-text'
 
 import { sectionKindChoices } from './section-kinds'
 
@@ -52,13 +53,13 @@ export const LessonContentEdit = () => (
       <ReferenceInput source="lesson_id" reference="lessons">
         <SelectInput optionText="title_en" validate={[required()]} />
       </ReferenceInput>
-      <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-      <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
+      <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+      <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
       <NumberInput source="position" />
       <SelectInput source="kind" label="Kind" choices={sectionKindChoices} />
 
-      <MarkdownInput source="content_en" label="Content (EN)" />
-      <MarkdownInput source="content_fr" label="Content (FR)" />
+      <MarkdownInput source="content_en" label="Content (EN)" validate={[requiredText()]} />
+      <MarkdownInput source="content_fr" label="Content (FR)" validate={[requiredText()]} />
 
       <ArrayInput source="examples" label="Examples (kbp, en, fr, pronunciation, lexeme id, note, audio_url)">
         <SimpleFormIterator inline>
