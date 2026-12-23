@@ -199,7 +199,10 @@ The builder does not touch the live project. The owner runs `audio-owner-check.s
 
 ## Rollout (owner, in this order)
 
-1. Run `audio-owner-check.sql`.
+1. Gate: run `audio-owner-check.sql`. Apply the migration only when no file has `may_stay_public = false`.
+   - A file with no row in `audios`: delete it on the Storage page, never with SQL. Then run the check again.
+   - One or more rows in `audios`: stop, and follow "Existing recordings" above.
+   - Upload nothing after the last check. The migration does not touch files that are already in `audios`: an unapproved one stays public at its address.
 2. Apply the migration in the SQL editor. Never `supabase db push`. From here the list is closed. Uploads and approvals from the old admin fail or stay unpublished until step 4.
 3. Deploy `upload-audio` with `--no-verify-jwt` (`admin/AUDIO_SETUP.md`, step 3).
 4. Merge the admin change. A push to `develop` deploys staging, and a push to `main` deploys production. Do not approve a recording before the production admin is out.
