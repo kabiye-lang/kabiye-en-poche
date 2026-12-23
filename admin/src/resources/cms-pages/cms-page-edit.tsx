@@ -1,10 +1,14 @@
 import { BooleanInput, Edit, NumberInput, required, SimpleForm, TextInput } from 'react-admin'
 
+import { EditToolbar } from '@/components/edit-toolbar'
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+
 import { MarkdownInput } from '@/components/inputs/markdown-input'
 
 export const CmsPageEdit = () => (
   <Edit mutationMode="pessimistic">
-    <SimpleForm>
+    <SimpleForm toolbar={<EditToolbar />}>
+      <FormUnsavedWork />
       <TextInput source="slug" validate={[required()]} />
       <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
       <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />

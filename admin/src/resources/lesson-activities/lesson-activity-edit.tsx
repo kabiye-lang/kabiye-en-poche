@@ -14,6 +14,7 @@ import {
   useRedirect,
 } from 'react-admin'
 
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { ActivityDataFormInput, validateActivityData } from '@/components/inputs/activity-data-form'
 
 const LessonActivityEditActions = () => {
@@ -59,6 +60,7 @@ export const LessonActivityEdit = () => (
     redirect={(_, __, data) => (data?.lesson_id ? `/lessons/${data.lesson_id}/2` : 'list')}
   >
     <SimpleForm toolbar={<LessonActivityEditToolbar />}>
+      <FormUnsavedWork />
       <ReferenceInput source="lesson_id" reference="lessons">
         <SelectInput optionText="title_en" validate={[required()]} />
       </ReferenceInput>

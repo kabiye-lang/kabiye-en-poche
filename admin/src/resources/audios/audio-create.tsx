@@ -4,7 +4,8 @@ import { useRef, useState } from 'react'
 import { Create, useNotify, useRedirect, useUpdate } from 'react-admin'
 
 import { Input } from '@/components/ui/input'
-import { checkApproval, DEFAULT_AUDIO_REVIEW } from '@/lib/audio-review'
+import { useUnsavedWork } from '@/hooks/use-unsaved-work'
+import { checkApproval, DEFAULT_AUDIO_REVIEW, matchesReviewed, normaliseAudio } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
 import { assertAudioSize, PublishError, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 
@@ -31,6 +32,11 @@ export const AudioCreate = () => {
   const chunksRef = useRef<Blob[]>([])
 
   const hasAudio = file || recordedBlob
+  const release = useUnsavedWork(
+    recording ||
+      Boolean(hasAudio || name.trim() || description.trim() || tags.trim()) ||
+      !matchesReviewed(normaliseAudio({ ...review }), normaliseAudio({ ...DEFAULT_AUDIO_REVIEW }))
+  )
 
   const startRecording = async () => {
     try {
@@ -122,12 +128,14 @@ export const AudioCreate = () => {
           { type: 'warning' }
         )
         leaving = true
+        release()
         redirect('list', 'audios')
         return
       }
       notify('ra.notification.created')
       // The flags stay set: the page leaves, and a click before the list shows must not upload again.
       leaving = true
+      release()
       redirect('list', 'audios')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Upload failed', { type: 'error' })

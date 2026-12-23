@@ -1,5 +1,5 @@
 import { Admin, bwLightTheme, mergeTranslations, Resource } from 'react-admin'
-import { BrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import { deepmerge } from '@mui/utils'
 import { QueryClient } from '@tanstack/react-query'
@@ -8,6 +8,7 @@ import englishMessages from 'ra-language-english'
 import { raSupabaseEnglishMessages } from 'ra-supabase'
 
 import { LoginPage } from '@/auth/login-page'
+import { UnsavedWorkBlocker } from '@/components/unsaved-work-blocker'
 
 import { authProvider } from './auth-provider'
 import { Dashboard } from './dashboard/dashboard'
@@ -34,29 +35,42 @@ const myLightTheme = deepmerge(bwLightTheme, {
   },
 })
 
-const App = () => (
-  <BrowserRouter basename="/">
-    <Admin
-      dataProvider={dataProvider}
-      authProvider={authProvider}
-      i18nProvider={i18nProvider}
-      layout={Layout}
-      dashboard={Dashboard}
-      loginPage={LoginPage}
-      queryClient={queryClient}
-      theme={myLightTheme}
-    >
-      <Resource name="units" {...units} />
-      <Resource name="lessons" {...lessons} />
-      <Resource name="lesson_contents" {...lessonContents} />
-      <Resource name="lesson_activities" {...lessonActivities} />
-      <Resource name="alphabet_letters" {...alphabetLetters} />
-      <Resource name="audios" {...audios} />
-      <Resource name="cms_pages" {...cmsPages} />
-      <Resource name="categories" {...categories} />
-      <Resource name="topics" {...topics} />
-    </Admin>
-  </BrowserRouter>
+const AdminApp = () => (
+  <Admin
+    dataProvider={dataProvider}
+    authProvider={authProvider}
+    i18nProvider={i18nProvider}
+    layout={Layout}
+    dashboard={Dashboard}
+    loginPage={LoginPage}
+    queryClient={queryClient}
+    theme={myLightTheme}
+  >
+    <Resource name="units" {...units} />
+    <Resource name="lessons" {...lessons} />
+    <Resource name="lesson_contents" {...lessonContents} />
+    <Resource name="lesson_activities" {...lessonActivities} />
+    <Resource name="alphabet_letters" {...alphabetLetters} />
+    <Resource name="audios" {...audios} />
+    <Resource name="cms_pages" {...cmsPages} />
+    <Resource name="categories" {...categories} />
+    <Resource name="topics" {...topics} />
+  </Admin>
 )
+
+// A data router, because only that kind lets the blocker stop a navigation.
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <>
+        <UnsavedWorkBlocker />
+        <AdminApp />
+      </>
+    ),
+  },
+])
+
+const App = () => <RouterProvider router={router} />
 
 export default App

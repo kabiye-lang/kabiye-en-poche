@@ -26,6 +26,10 @@ export const hasUnsavedWork = () => pending.size > 0
 export const discardUnsavedWork = () => pending.clear()
 /** Registers unsaved work while `active` is true. The returned function takes it off the list after a save. */
 export function useUnsavedWork(active: boolean): () => void
+/** The question of the blocker and of "Log out". True when the editor may leave. */
+export function confirmLeave(): boolean
+/** `mutationOptions` of a delete button: `onSettled` without an error calls discardUnsavedWork(). */
+export const discardAfterDelete
 ```
 
 - An effect adds the component's own key while `active` is true, and removes it when `active` turns false or the component unmounts.
@@ -35,13 +39,13 @@ export function useUnsavedWork(active: boolean): () => void
 
 `<FormUnsavedWork />` renders nothing and goes inside a React-admin form.
 
-- Dirty test: `Object.keys(useFormState().dirtyFields).length > 0`, as in React-admin's own `useWarnWhenUnsavedChanges`. `isDirty` can be true on an untouched form.
+- Dirty test: `Object.keys(useFormState().dirtyFields).length > 0`, as in React-admin's own `useWarnWhenUnsavedChanges`. `isDirty` can be true on an untouched form. A field that still holds the value prefilled by the link (`useRecordFromLocation`) does not count: "Create" on a lesson prefills `lesson_id`, and an untouched new activity asked.
 - It registers a mutation middleware with `useRegisterMutationMiddleware` from `ra-core`: `const result = await next(resource, params); release(); return result`. A save that throws does not reach `release()`, so the question stays on.
 
 ### New `admin/src/components/unsaved-work-blocker.tsx`
 
 - `useBlocker` from `react-router-dom`. It blocks when `hasUnsavedWork()` and the page changes. Two paths are the same page when they are equal after `/\/\d{1,2}$/` is removed: `/lessons/<id>` and `/lessons/<id>/1` are tabs of one form.
-- When blocked: wait one tick (`setTimeout` 0), then test `hasUnsavedWork()` again. Nothing left: `proceed()` without a question. React-admin resets the form after a delete, one tick after the redirect.
+- When blocked: wait one tick (`setTimeout` 0), then test `hasUnsavedWork()` again. Nothing left: `proceed()` without a question.
 - Otherwise `window.confirm('You have changes that are not saved. Leave this page and lose them?')`. Yes: `discardUnsavedWork()` and `proceed()`. No: `reset()`.
 - One `beforeunload` listener that calls `preventDefault()` when `hasUnsavedWork()`.
 
@@ -58,11 +62,12 @@ export function useUnsavedWork(active: boolean): () => void
 
 - `<FormUnsavedWork />` as the first child of each `SimpleForm` in the create and edit pages of units, lessons, lesson-contents, lesson-activities, alphabet-letters, categories, topics and cms-pages.
 - `lesson-edit.tsx` is a `TabbedForm`: put it inside the first `FormTab`.
+- React-admin resets the form after a delete with `keepValues`, and `react-hook-form` 7.91 then keeps it dirty, so a delete asked. The six edit pages with a Delete button use a new `admin/src/components/edit-toolbar.tsx`: React-admin's default toolbar, with `mutationOptions={discardAfterDelete}` on `DeleteButton`. `onSettled` runs before the redirect, and it keeps the default notification and redirect.
 
 ### Audio pages
 
-- `audio-create.tsx`: active when there is a file, a recording, a recording in progress, or text in name, description or tags. Call `release()` before each `redirect` that follows a stored row.
-- `audio-edit.tsx`: active when there is a new file, a new recording, a recording in progress, or a field that differs from the `opened` record. Call `release()` before both redirects of `handleSubmit`.
+- `audio-create.tsx`: active when there is a file, a recording, a recording in progress, text in name, description or tags, or a review field that differs from its default (the Kabiyè text is typed there). Call `release()` before each `redirect` that follows a stored row.
+- `audio-edit.tsx`: active when there is a new file, a new recording, a recording in progress, or a field that differs from the `opened` record. Call `release()` before both redirects of `handleSubmit`. Its `DeleteButton` takes `mutationOptions={discardAfterDelete}`.
 - `audio-picker-modal.tsx`: active when there is a recording, or one in progress. The dialog keeps its recording when it is closed, so the question also comes when the dialog is closed.
 - "Cancel" on these pages uses `redirect`, so it asks too.
 
@@ -75,6 +80,7 @@ A session that ends by itself (the token is refused) still sends the editor to t
 1. Regression tests, each failing on today's code, in a new `admin/src/components/unsaved-work.test.tsx` with `createMemoryRouter`. Copy the helpers of `audio-review-ui.test.tsx`. Stub `window.confirm`.
    - B10: edit a topic, `update` rejects, navigate to `/units`. `confirm` is called once, and with "no" the typed text is still in the field.
    - B11: a name typed on the audio create page, navigate away, `confirm` is called.
+   - Two faults found during the build, so these two fail on the first version of this spec and not on the old code: a delete of a changed topic asks nothing, and an untouched activity opened from its lesson asks nothing.
 2. By hand in a browser on a local stack:
    - menu, Back, refresh and close on a lesson, a section, an activity, a new section, a new recording and a recording in the picker: each one asks.
    - a successful save and a successful delete ask nothing.

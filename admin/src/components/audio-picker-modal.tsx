@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 import { trimSilence } from '@/lib/audio-trim'
 import { assertAudioSize, getAudioPublicUrl, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 import { supabase } from '@/supabase'
@@ -34,6 +35,8 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   const [recordTags, setRecordTags] = useState('')
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  // A closed picker keeps its recording, so this runs before the `open` test below.
+  useUnsavedWork(recording || recordedBlob !== null)
 
   const fetchAudios = useCallback(async () => {
     setLoading(true)

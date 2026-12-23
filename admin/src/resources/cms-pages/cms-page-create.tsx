@@ -1,10 +1,13 @@
 import { BooleanInput, Create, NumberInput, required, SimpleForm, TextInput } from 'react-admin'
 
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+
 import { MarkdownInput } from '@/components/inputs/markdown-input'
 
 export const CmsPageCreate = () => (
   <Create>
     <SimpleForm>
+      <FormUnsavedWork />
       <TextInput source="slug" validate={[required()]} />
       <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
       <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />

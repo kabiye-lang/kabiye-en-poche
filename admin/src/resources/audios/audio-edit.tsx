@@ -15,11 +15,13 @@ import {
 
 import { PrivateAudio } from '@/components/private-audio'
 import { Input } from '@/components/ui/input'
+import { discardAfterDelete, useUnsavedWork } from '@/hooks/use-unsaved-work'
 import {
   checkApproval,
   DEFAULT_AUDIO_REVIEW,
   GUARDED_COLUMNS,
   matchesReviewed,
+  normaliseAudio,
   readAudioReview,
   reviewedSnapshot,
 } from '@/lib/audio-review'
@@ -38,12 +40,20 @@ const AudioEditActions = () => (
     <ShowButton />
     <DeleteButton
       mutationMode="pessimistic"
+      mutationOptions={discardAfterDelete}
       confirmTitle={deleteConfirmTitle}
       confirmContent={deleteConfirmContent}
       confirmColor="warning"
     />
   </TopToolbar>
 )
+
+/** The text fields as the form shows them: `tags` is an array in the record. */
+const textDraft = (record: RaRecord) => ({
+  name: record.name ?? '',
+  description: record.description ?? '',
+  tags: Array.isArray(record.tags) ? record.tags.join(', ') : '',
+})
 
 function AudioEditForm() {
   const record = useRecordContext()
@@ -76,9 +86,10 @@ function AudioEditForm() {
     const sameRow = opened?.id === record.id
     if (sameRow && matchesReviewed(record, reviewedSnapshot(opened, GUARDED_COLUMNS))) return
     setOpened(record)
-    setName(record.name ?? '')
-    setDescription(record.description ?? '')
-    setTags(Array.isArray(record.tags) ? record.tags.join(', ') : '')
+    const text = textDraft(record)
+    setName(text.name)
+    setDescription(text.description)
+    setTags(text.tags)
     setReview(readAudioReview(record))
     if (sameRow) {
       notify('This recording changed since you opened it. The form now shows the current version: review it again.', {
@@ -86,6 +97,20 @@ function AudioEditForm() {
       })
     }
   }, [record, opened, saving, notify])
+
+  const isChanged = (from: RaRecord) => {
+    const text = textDraft(from)
+    return (
+      name !== text.name ||
+      description !== text.description ||
+      tags !== text.tags ||
+      !matchesReviewed(normaliseAudio({ ...review }), normaliseAudio({ ...readAudioReview(from) }))
+    )
+  }
+  // `opened` is null until the draft is filled in: an untouched page has no unsaved work.
+  const release = useUnsavedWork(
+    recording || file !== null || recordedBlob !== null || (opened !== null && isChanged(opened))
+  )
 
   const startRecording = async () => {
     try {
@@ -188,12 +213,14 @@ function AudioEditForm() {
       // saving stays true: the page leaves, and the refetch of the saved row must not
       // read as someone else's change.
       leaving = true
+      release()
       redirect('list', 'audios')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
       if (err instanceof PublishError) {
         // The row is saved, so the page leaves as it does after a save.
         leaving = true
+        release()
         redirect('list', 'audios')
       }
     } finally {

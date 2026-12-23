@@ -16,6 +16,7 @@ import {
   useRedirect,
 } from 'react-admin'
 
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { AudioUrlInput } from '@/components/inputs/audio-url-input'
 import { MarkdownInput } from '@/components/inputs/markdown-input'
 
@@ -47,6 +48,7 @@ export const LessonContentEdit = () => (
     redirect={(_, __, data) => (data?.lesson_id ? `/lessons/${data.lesson_id}/1` : 'list')}
   >
     <SimpleForm toolbar={<LessonContentEditToolbar />}>
+      <FormUnsavedWork />
       <ReferenceInput source="lesson_id" reference="lessons">
         <SelectInput optionText="title_en" validate={[required()]} />
       </ReferenceInput>
