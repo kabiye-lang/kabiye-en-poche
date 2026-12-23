@@ -1,5 +1,4 @@
 import {
-  ArrayInput,
   Button,
   DeleteButton,
   Edit,
@@ -9,7 +8,6 @@ import {
   SaveButton,
   SelectInput,
   SimpleForm,
-  SimpleFormIterator,
   TextInput,
   Toolbar,
   TopToolbar,
@@ -18,11 +16,11 @@ import {
 } from 'react-admin'
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
-import { AudioUrlInput } from '@/components/inputs/audio-url-input'
 import { MarkdownInput } from '@/components/inputs/markdown-input'
 import { discardAfterDelete } from '@/hooks/use-unsaved-work'
 import { requiredText } from '@/lib/required-text'
 
+import { ExamplesInput } from './examples-input'
 import { sectionKindChoices } from './section-kinds'
 
 const LessonContentEditActions = () => {
@@ -74,18 +72,7 @@ export const LessonContentEdit = () => (
       <MarkdownInput source="content_en" label="Content (EN)" validate={[requiredText()]} />
       <MarkdownInput source="content_fr" label="Content (FR)" validate={[requiredText()]} />
 
-      <ArrayInput source="examples" label="Examples (kbp, en, fr, pronunciation, lexeme id, note, audio_url)">
-        <SimpleFormIterator inline>
-          <TextInput source="kbp" label="Kabiyè" />
-          <TextInput source="en" label="English" />
-          <TextInput source="fr" label="French" />
-          <TextInput source="pronunciation" label="Pronunciation" />
-          <TextInput source="lexeme_id" label="Lexeme id" />
-          <TextInput source="note.en" label="Note (EN)" multiline />
-          <TextInput source="note.fr" label="Note (FR)" multiline />
-          <AudioUrlInput source="audio_url" label="Audio URL" />
-        </SimpleFormIterator>
-      </ArrayInput>
+      <ExamplesInput label="Examples (kbp, en, fr, pronunciation, lexeme id, note, audio_url)" />
     </SimpleForm>
   </Edit>
 )

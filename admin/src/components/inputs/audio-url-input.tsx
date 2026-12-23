@@ -7,16 +7,17 @@ import { useInput } from 'ra-core'
 import { AudioPickerModal } from '@/components/audio-picker-modal'
 import { FormError } from '@/components/form-error'
 import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 /**
  * Input for audio URLs with optional picker (search/record from Supabase Storage).
  */
-export function AudioUrlInput(props: InputProps) {
+export function AudioUrlInput(props: InputProps & { className?: string }) {
   const { field, fieldState } = useInput(props)
   const [pickerOpen, setPickerOpen] = useState(false)
 
   return (
-    <div className="space-y-2">
+    <div className={cn('space-y-2', props.className)}>
       {props.label && <label className="text-sm leading-none font-medium">{props.label}</label>}
       <div className="flex gap-2">
         <Input {...field} type="url" placeholder="https://... or use picker" className="flex-1" />
