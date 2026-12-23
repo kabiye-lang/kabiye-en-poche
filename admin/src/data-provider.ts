@@ -128,23 +128,40 @@ function refuseMissing(ids: Identifier[], rows: RaRecord[], outcome: string) {
   if (missing.length) throw new Error(`Audio not found: ${missing.join(', ')}. ${outcome}`)
 }
 
-/** Copy the file of a recording to the public bucket when its stored row is playable. */
+/**
+ * Copy the file of a recording to the public bucket when its stored row is playable. The
+ * database refuses the copy when another admin rejected, changed or deleted the row
+ * meanwhile. Saving again cannot publish it then, so the error says that the row changed.
+ */
 async function publishIfPlayable(id: Identifier) {
+  let row: RaRecord | undefined
   try {
-    const [row] = await storedAudios([id])
+    row = (await storedAudios([id]))[0]
     if (row && isPlayable(row)) await publishAudio(row.storage_path)
   } catch (err) {
     console.error('Failed to publish the audio:', err)
+    if (row && (await noLongerPlayable(row))) throw new Error(CHANGED_SINCE_OPENED)
     throw new PublishError()
   }
 }
 
-/** Put the public copy back after the write that needed it gone failed, then rethrow that failure. */
+/** True when the row is gone or not playable at the same path any more. False when that cannot be read. */
+async function noLongerPlayable(row: RaRecord): Promise<boolean> {
+  try {
+    const [now] = await storedAudios([row.id])
+    return !now || !isPlayable(now) || now.storage_path !== row.storage_path
+  } catch (err) {
+    console.error('Failed to read the audio again:', err)
+    return false
+  }
+}
+
+/** Publish the recording again if its row is still playable after a failed write, then rethrow that failure. */
 async function republishAndRethrow(id: Identifier, err: unknown): Promise<never> {
   try {
     await publishIfPlayable(id)
   } catch (publishErr) {
-    rethrowReadable(err, `${messageOf(err)} ${messageOf(publishErr)}`)
+    if (publishErr instanceof PublishError) rethrowReadable(err, `${messageOf(err)} ${publishErr.message}`)
   }
   throw err
 }
@@ -205,14 +222,15 @@ async function updateReviewed(id: Identifier, data: Record<string, unknown>, rev
  */
 async function writeAudio(stored: RaRecord, data: Record<string, unknown>, reviewed: Reviewed) {
   const next: Record<string, unknown> = { ...stored, ...data }
-  const unpublish = isPlayable(stored) && (!isPlayable(next) || next.storage_path !== stored.storage_path)
-  if (unpublish) await unpublishAudio(stored.storage_path)
+  if (isPlayable(stored) && (!isPlayable(next) || next.storage_path !== stored.storage_path)) {
+    await unpublishAudio(stored.storage_path)
+  }
   let saved: RaRecord
   try {
     saved = await updateReviewed(stored.id, data, reviewed)
   } catch (err) {
-    if (unpublish) await republishAndRethrow(stored.id, err)
-    throw err
+    // Also when no copy was removed: the write can be saved although its answer was lost.
+    return republishAndRethrow(stored.id, err)
   }
   if (isPlayable(saved)) await publishIfPlayable(saved.id)
   return saved

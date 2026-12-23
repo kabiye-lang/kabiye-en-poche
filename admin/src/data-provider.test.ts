@@ -7,8 +7,14 @@ type Row = Record<string, unknown>
 const db = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   written: [] as { id: unknown; data: Row }[],
-  // The write to this row id fails with this Postgres error and HTTP status.
-  failOn: null as { id: string; error: { message: string; code?: string }; status: number } | null,
+  // The write to this row id fails with this Postgres error and HTTP status. With `saved`,
+  // the write is stored and only its answer is lost.
+  failOn: null as {
+    id: string
+    error: { message: string; code?: string }
+    status: number
+    saved?: boolean
+  } | null,
   // Reads of this table fail with this status, after `skip` reads succeed.
   failRead: null as { table: string; status: number; skip: number } | null,
   // Runs just before a write is matched, to change the table between the checks and the write.
@@ -35,14 +41,15 @@ vi.mock('@/supabase', () => {
         db.beforeWrite?.()
         const rows = matching()
         const fail = db.failOn
-        if (fail && rows.some((row) => row.id === fail.id))
-          return { data: null, error: fail.error, status: fail.status }
+        const failed = fail && rows.some((row) => row.id === fail.id)
+        if (failed && !fail.saved) return { data: null, error: fail.error, status: fail.status }
         const saved = rows.map((row) => ({ ...row, ...patch }))
         for (const row of rows) {
           db.written.push({ id: row.id, data: patch })
           db.calls.push(`update ${row.id}`)
           if (db.applyWrites) Object.assign(row, patch)
         }
+        if (failed) return { data: null, error: fail.error, status: fail.status }
         return { data: saved, error: null, status: 200 }
       }
       const failRead = db.failRead
@@ -486,7 +493,9 @@ describe('every audio write is conditioned on the row the editor saw', () => {
 
 describe('the public bucket holds the file of an approved recording only', () => {
   const publish = (id: string) => `copy audio-takes/${id}.wav to audios/${id}.wav`
-  const unpublish = (id: string) => `remove audios/${id}.wav`
+  const keepPrivate = (id: string) => `copy audios/${id}.wav to audio-takes/${id}.wav`
+  const removePublic = (id: string) => `remove audios/${id}.wav`
+  const unpublish = (id: string) => [keepPrivate(id), removePublic(id)]
   const deleteTake = (id: string) => `remove audio-takes/${id}.wav`
   const refusal = { message: 'refused', statusCode: '403' }
   const NOT_PUBLISHED =
@@ -508,13 +517,13 @@ describe('the public bucket holds the file of an approved recording only', () =>
     expect(db.calls).toEqual(['update word', publish('word')])
     db.calls = []
     await write('word', { status: 'rejected' })
-    expect(db.calls).toEqual([unpublish('word'), 'update word'])
+    expect(db.calls).toEqual([...unpublish('word'), 'update word'])
   })
 
   it('removes the old public copy before the row takes a new file or becomes synthetic', async () => {
     await update('approved', { storage_path: 'new.wav' })
     await update('said', { status: 'pending', source: 'tts' })
-    expect(db.calls).toEqual([unpublish('approved'), 'update approved', unpublish('said'), 'update said'])
+    expect(db.calls).toEqual([...unpublish('approved'), 'update approved', ...unpublish('said'), 'update said'])
   })
 
   it('copies nothing while a recording is not playable', async () => {
@@ -523,19 +532,59 @@ describe('the public bucket holds the file of an approved recording only', () =>
   })
 
   it('writes nothing when the public copy cannot be removed', async () => {
-    db.failCalls = { [unpublish('approved')]: refusal }
+    db.failCalls = { [removePublic('approved')]: refusal }
     await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
-    expect(db.calls).toEqual([unpublish('approved')])
+    expect(db.calls).toEqual(unpublish('approved'))
+  })
+
+  it('keeps a recording whose only file is public in the private bucket before it removes the public copy', async () => {
+    db.failCalls = { [keepPrivate('approved')]: refusal }
+    await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
+    expect(db.calls).toEqual([keepPrivate('approved')])
+
+    db.calls = []
+    db.failCalls = {}
+    await update('approved', { status: 'rejected' })
+    expect(db.calls).toEqual([keepPrivate('approved'), removePublic('approved'), 'update approved'])
+
+    // The normal case (409, the private file exists) and a row with no public file (404).
+    for (const statusCode of ['409', '404']) {
+      db.calls = []
+      db.failCalls = { [keepPrivate('said')]: { message: 'not copied', statusCode } }
+      await update('said', { status: 'rejected' })
+      expect(db.calls).toEqual([...unpublish('said'), 'update said'])
+      await update('said', { status: 'approved' })
+    }
   })
 
   it('puts the public copy back when the write fails, and gives the error of the write', async () => {
     db.failOn = { id: 'approved', error: { message: 'JWT expired' }, status: 401 }
     const reject = () => update('approved', { status: 'rejected' })
     await expect(reject()).rejects.toMatchObject({ status: 401, message: 'JWT expired' })
-    expect(db.calls).toEqual([unpublish('approved'), publish('approved')])
+    expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
 
     db.failCalls = { [publish('approved')]: refusal }
     await expect(reject()).rejects.toMatchObject({ status: 401, message: `JWT expired ${NOT_PUBLISHED}` })
+  })
+
+  it('publishes an approval that was saved although its answer was lost, and gives the error of the write', async () => {
+    db.failOn = { id: 'word', error: { message: 'Failed to fetch' }, status: 0, saved: true }
+    await expect(update('word', { status: 'approved' })).rejects.toMatchObject({ message: 'Failed to fetch' })
+    expect(db.calls).toEqual(['update word', publish('word')])
+  })
+
+  it.each([
+    ['rejected', (row: Row) => [{ ...row, status: 'rejected' }]],
+    ['given another file', (row: Row) => [{ ...row, storage_path: 'new.wav' }]],
+    ['deleted', () => []],
+  ])('says that the recording changed when it is %s during the copy', async (_label, change) => {
+    db.failCalls = {
+      get [publish('word')]() {
+        db.tables.audios = db.tables.audios.flatMap((row) => (row.id === 'word' ? change(row) : [row]))
+        return refusal
+      },
+    }
+    await expect(update('word', { status: 'approved' })).rejects.toThrow(CHANGED_SINCE_OPENED)
   })
 
   it('says that an approved recording is not published when the copy is refused, and copies on the next save', async () => {
@@ -571,7 +620,7 @@ describe('the public bucket holds the file of an approved recording only', () =>
     await del('approved')
     await del('word')
     expect(db.calls).toEqual([
-      ...[unpublish('approved'), 'delete approved', deleteTake('approved')],
+      ...[...unpublish('approved'), 'delete approved', deleteTake('approved')],
       ...['delete word', deleteTake('word')],
     ])
   })
@@ -585,14 +634,14 @@ describe('the public bucket holds the file of an approved recording only', () =>
     expect(db.calls).toEqual([])
     db.failRead = null
 
-    db.failCalls = { [unpublish('approved')]: refusal }
+    db.failCalls = { [removePublic('approved')]: refusal }
     await expect(del('approved')).rejects.toThrow('refused')
-    expect(db.calls).toEqual([unpublish('approved')])
+    expect(db.calls).toEqual(unpublish('approved'))
 
     db.calls = []
     db.failCalls = { 'delete approved': refusal }
     await expect(del('approved')).rejects.toThrow('refused')
-    expect(db.calls).toEqual([unpublish('approved'), 'delete approved', publish('approved')])
+    expect(db.calls).toEqual([...unpublish('approved'), 'delete approved', publish('approved')])
     expect(stored()).toContain('approved')
   })
 
@@ -602,8 +651,8 @@ describe('the public bucket holds the file of an approved recording only', () =>
       'Stopped at "audio said": refused Deleted: "audio approved". Not deleted: "audio said".'
     )
     expect(db.calls).toEqual([
-      ...[unpublish('approved'), 'delete approved', deleteTake('approved')],
-      ...[unpublish('said'), 'delete said', publish('said')],
+      ...[...unpublish('approved'), 'delete approved', deleteTake('approved')],
+      ...[...unpublish('said'), 'delete said', publish('said')],
     ])
     expect(stored()).toContain('said')
   })

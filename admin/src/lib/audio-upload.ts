@@ -62,17 +62,29 @@ export class PublishError extends Error {
   }
 }
 
-/** Copy a recording to the public bucket. The database refuses it unless the row is playable. */
-export async function publishAudio(storagePath: string): Promise<void> {
-  const { error } = await supabase.storage
-    .from('audio-takes')
-    .copy(storagePath, storagePath, { destinationBucket: 'audios' })
+type AudioBucket = 'audio-takes' | 'audios'
+
+/** Copy a recording to the same path in the other bucket. Returns the error, if any. */
+async function copyAudio(storagePath: string, from: AudioBucket, to: AudioBucket) {
+  const { error } = await supabase.storage.from(from).copy(storagePath, storagePath, { destinationBucket: to })
   // A path is never overwritten, so a file that is already there is this recording.
-  if (error && error.statusCode !== '409') throw new Error(error.message)
+  return error?.statusCode === '409' ? null : error
 }
 
-/** Remove the public copy. An absent file is success. */
+/** Copy a recording to the public bucket. The database refuses it unless the row is playable. */
+export async function publishAudio(storagePath: string): Promise<void> {
+  const error = await copyAudio(storagePath, 'audio-takes', 'audios')
+  if (error) throw new Error(error.message)
+}
+
+/**
+ * Remove the public copy. An absent file is success. The public file can be the only one
+ * (a recording older than the private bucket), so it is first copied to the private bucket.
+ */
 export async function unpublishAudio(storagePath: string): Promise<void> {
+  const copyError = await copyAudio(storagePath, 'audios', 'audio-takes')
+  // 404: there is no public file, so there is nothing to keep.
+  if (copyError && copyError.statusCode !== '404') throw new Error(copyError.message)
   const { error } = await supabase.storage.from('audios').remove([storagePath])
   if (error) throw new Error(error.message)
 }

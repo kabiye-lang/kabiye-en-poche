@@ -140,7 +140,7 @@ In the header of `20261102120000_captured_security.sql`, change comments only: n
 - `uploadAudioToStorage` uploads to `audio-takes`. `UploadAudioResult` loses `url`.
 - `signedTakeUrl(path)`: `createSignedUrl(path, 3600)` on `audio-takes`.
 - `publishAudio(path)`: `supabase.storage.from('audio-takes').copy(path, path, { destinationBucket: 'audios' })`. "The resource already exists" (`statusCode` 409) counts as success, because a path is never overwritten.
-- `unpublishAudio(path)`: remove from `audios`. An absent file is success (the API answers 200 and an empty list).
+- `unpublishAudio(path)`: copy the file from `audios` to `audio-takes` at the same path, then remove it from `audios`. The copy keeps a recording whose only file is public. For the copy, "already exists" (`statusCode` 409, the normal case) is success. "Not found" (`statusCode` 404) means that there is no public file, so go on. Any other error stops here, and nothing is removed. For the removal, an absent file is success (the API answers 200 and an empty list).
 - `deleteTake(path)`: remove from `audio-takes`. It replaces `deleteAudioFromStorage`.
 - `getAudioPublicUrl` stays, for playable recordings only.
 
@@ -150,10 +150,10 @@ In the header of `20261102120000_captured_security.sql`, change comments only: n
 
 1. When the stored row is playable, and the next row is not playable or has another `storage_path`: `unpublishAudio(stored.storage_path)`. On an error, stop. Nothing is saved.
 2. Run the conditional UPDATE, as today.
-3. When step 2 fails after step 1 ran: call `publishIfPlayable(id)`, then rethrow the error of step 2.
-4. When the saved row is playable: call `publishIfPlayable(id)`. On an error, throw `PublishError`: `Approved, but the file is not published yet, so the app cannot play it. Open the recording and save it again.`
+3. When step 2 fails: call `publishIfPlayable(id)`, then rethrow the error of step 2. Do this even when step 1 removed nothing, because an UPDATE can be saved although its answer was lost. Add the `PublishError` text to the error only when `publishIfPlayable` throws `PublishError`.
+4. When the saved row is playable: call `publishIfPlayable(id)`. The text of its `PublishError` is: `Approved, but the file is not published yet, so the app cannot play it. Open the recording and save it again.`
 
-`publishIfPlayable(id)` reads the row and, when it is playable, calls `publishAudio`. It needs no second read: the database refuses the copy when another admin rejects the recording meanwhile.
+`publishIfPlayable(id)` reads the row and, when it is playable, calls `publishAudio`. The database refuses the copy when another admin rejects, changes or deletes the recording meanwhile. So when the copy fails, read the row again. When the row is gone, or is no longer playable at that path, throw the message `CHANGED_SINCE_OPENED`. When the row is still playable, or when a read fails, throw `PublishError`.
 
 Other paths in `data-provider.ts`:
 
@@ -181,6 +181,7 @@ Screens:
 
 - **Approve, then the copy fails.** The row is approved, no public file exists, the app shows a play button that fails. The admin gets the `PublishError` text, and saving again publishes.
 - **Reject, then the UPDATE fails** (another admin changed the row). Step 3 puts the public copy back when the row is still playable.
+- **A playable row with no private file** (a recording older than `audio-takes`). `unpublishAudio` copies the public file to `audio-takes` before it removes it. So a rejection or a failed row delete does not lose the recording.
 - **Two admins, one approves and one rejects at the same instant.** One of the two waits for the other, then is refused. Either the recording is approved and public, or it is rejected and private. Checked on 23 Dec 2026: with the rejection held open during the copy, the copy got 403. In 40 races over HTTP, no rejected file was public.
 - **A delete fails half-way.** The private file goes last, so a row never stays without its recording.
 - **Replace the file of an approved recording.** The old public copy goes first, the row becomes pending with the new path, then the old private file is deleted.

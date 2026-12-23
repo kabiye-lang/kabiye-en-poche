@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import {
   checkApproval,
   DEFAULT_AUDIO_REVIEW,
+  GUARDED_COLUMNS,
   matchesReviewed,
   readAudioReview,
   reviewedSnapshot,
@@ -66,12 +67,13 @@ function AudioEditForm() {
 
   // React-admin can render a cached record first and the refetched one after. The draft
   // follows the record it was filled from. When a refetch shows another file, kind, text,
-  // key, lexeme or source, the draft is reset to it, so a stale Approved is never saved
-  // against a recording the reviewer has not heard.
+  // key, lexeme, source or status, the draft is reset to it, so a stale Approved is never
+  // saved against a recording the reviewer has not heard. These are the columns the data
+  // provider checks: a draft that differs in one of them could never be saved.
   useEffect(() => {
     if (!record || saving) return
     const sameRow = opened?.id === record.id
-    if (sameRow && matchesReviewed(record, reviewedSnapshot(opened))) return
+    if (sameRow && matchesReviewed(record, reviewedSnapshot(opened, GUARDED_COLUMNS))) return
     setOpened(record)
     setName(record.name ?? '')
     setDescription(record.description ?? '')
