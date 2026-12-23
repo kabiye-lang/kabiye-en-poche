@@ -1,6 +1,6 @@
 import type { Reviewed } from '@/lib/audio-review'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { DataProvider, DeleteResult, Identifier, RaRecord, UpdateResult } from 'react-admin'
+import type { DataProvider, DeleteResult, Identifier, RaRecord, UpdateParams, UpdateResult } from 'react-admin'
 
 import { HttpError } from 'react-admin'
 
@@ -37,7 +37,7 @@ export const dataProvider: DataProvider = {
     return created
   },
   update: async (resource, params) => {
-    if (resource !== 'audios') return baseDataProvider.update(resource, params)
+    if (resource !== 'audios') return updateContent(resource, params)
     const [stored] = await storedAudios([params.id])
     if (!stored) throw new Error('Audio not found')
     // Every write, approving or not, requires the row to still be as the editor opened it.
@@ -108,16 +108,69 @@ export const dataProvider: DataProvider = {
 
 export const CHANGED_SINCE_OPENED = 'This recording changed since you opened it. Reload and review it again.'
 
-// The generated types do not list the review columns yet, so audio reads and writes use the
-// client untyped.
-const audiosTable = () => (supabase as unknown as SupabaseClient).from('audios')
+// The generated types do not list the review columns yet, and a resource name is any string,
+// so these reads and writes use the client untyped.
+const table = (resource: string) => (supabase as unknown as SupabaseClient).from(resource)
+const audiosTable = () => table('audios')
 
-/** The audios rows as stored now. */
-async function storedAudios(ids: Identifier[]): Promise<RaRecord[]> {
+/** The rows of a resource as stored now. */
+async function storedRows(resource: string, ids: Identifier[]): Promise<RaRecord[]> {
   if (!ids.length) return []
-  const { data, error, status } = await audiosTable().select('*').in('id', ids.map(String))
+  const { data, error, status } = await table(resource).select('*').in('id', ids.map(String))
   if (error) throw readFailure(error, status)
   return data ?? []
+}
+
+const storedAudios = (ids: Identifier[]) => storedRows('audios', ids)
+
+/**
+ * True when two column values hold the same content. An edit form adds undefined keys and
+ * empty objects (`note: {}`) to JSON values nobody touched, and Postgres returns the keys of
+ * a JSON value in its own order: neither is a change.
+ */
+function sameContent(a: unknown, b: unknown): boolean {
+  const tidy = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(tidy)
+    if (!value || typeof value !== 'object') return value
+    const entries = Object.entries(value).map(([key, member]) => [key, tidy(member)] as const)
+    const isEmpty = (member: unknown) =>
+      member === undefined ||
+      (!!member && typeof member === 'object' && !Array.isArray(member) && !Object.keys(member).length)
+    return Object.fromEntries(entries.filter(([, member]) => !isEmpty(member)).sort(([x], [y]) => (x < y ? -1 : 1)))
+  }
+  return JSON.stringify(tidy(a ?? null)) === JSON.stringify(tidy(b ?? null))
+}
+
+/**
+ * Save a row of any resource but audios. Refused when someone else changed one of the same
+ * fields since the editor opened the page. Only the fields the editor changed are sent, so a
+ * change to another field stays.
+ * This is a check, not a lock: a save that lands between the read and the write is replaced.
+ */
+async function updateContent(resource: string, params: UpdateParams): Promise<UpdateResult> {
+  const { id, previousData } = params
+  if (!previousData) return baseDataProvider.update(resource, params)
+  const data = Object.fromEntries(
+    Object.entries(changedFields(params.data, previousData)).filter(
+      ([field, value]) => !sameContent(value, previousData[field])
+    )
+  )
+  const changed = Object.keys(data)
+  if (!changed.length) return baseDataProvider.update(resource, { ...params, data })
+  const [stored] = await storedRows(resource, [id])
+  if (!stored) {
+    throw new Error('This page was deleted by someone else. Nothing was saved. Copy your text before you leave.')
+  }
+  const conflicts = changed.filter(
+    (field) => !sameContent(stored[field], previousData[field]) && !sameContent(stored[field], data[field])
+  )
+  if (conflicts.length) {
+    const fields = conflicts.map((field) => field.replace(/_/g, ' ')).join(', ')
+    throw new Error(
+      `Not saved: someone else changed ${fields} while this page was open. Copy your text, reload the page, then make your change again.`
+    )
+  }
+  return baseDataProvider.update(resource, { ...params, data })
 }
 
 const names = (rows: RaRecord[]) => rows.map((r) => `"${r.name ?? r.id}"`).join(', ') || 'none'

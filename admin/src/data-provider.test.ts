@@ -91,8 +91,13 @@ vi.mock('@/supabase', () => {
   return { supabase: { from: query, storage } }
 })
 
+const baseUpdate = vi.hoisted(() =>
+  vi.fn(async (_resource: string, params: { id: unknown; data: Row }) => ({ data: { ...params.data, id: params.id } }))
+)
+
 vi.mock('ra-supabase', () => ({
   supabaseDataProvider: () => ({
+    update: baseUpdate,
     create: async (_resource: string, params: { data: Row }) => {
       db.written.push({ id: 'new', data: params.data })
       return { data: { id: 'new', ...params.data } }
@@ -139,6 +144,7 @@ const updateMany = (ids: string[], data: Row) =>
 const writtenFor = (id: string) => db.written.find((write) => write.id === id)?.data
 
 beforeEach(() => {
+  baseUpdate.mockClear()
   db.written = []
   db.failOn = null
   db.failRead = null
@@ -695,5 +701,38 @@ describe('the public bucket holds the file of an approved recording only', () =>
     // No file in either bucket.
     db.failCalls = { [publish('approved')]: missing, [keepPrivate('approved')]: missing }
     await expect(update('approved', {})).rejects.toBeInstanceOf(PublishError)
+  })
+})
+
+describe('a content edit never replaces a change made since the page was opened', () => {
+  const example = { kbp: 'lɩm', lexeme_id: 'lɩm' }
+  const opened = { id: 'section', title_en: 'Water', title_fr: 'Eau', examples: [example] }
+  // The section form adds these empty keys to every example, touched or not.
+  const examples = [{ ...example, pronunciation: undefined, note: { en: undefined, fr: undefined } }]
+  const save = () =>
+    dataProvider.update('lesson_contents', {
+      id: 'section',
+      data: { ...opened, examples, title_en: 'The water' },
+      previousData: opened,
+    })
+
+  it('refuses the same field, naming it, and lets a change to another field through', async () => {
+    db.tables.lesson_contents = [{ ...opened, title_en: 'Fresh water' }]
+    await expect(save()).rejects.toThrow(/^Not saved: someone else changed title en while/)
+    expect(baseUpdate).not.toHaveBeenCalled()
+
+    db.tables.lesson_contents = [{ ...opened, title_fr: "L'eau", examples: [{ ...example, en: 'water' }] }]
+    await save()
+    expect(baseUpdate).toHaveBeenCalledExactlyOnceWith('lesson_contents', {
+      id: 'section',
+      data: { title_en: 'The water' },
+      previousData: opened,
+    })
+  })
+
+  it('says that the row was deleted', async () => {
+    db.tables.lesson_contents = []
+    await expect(save()).rejects.toThrow(/deleted by someone else/)
+    expect(baseUpdate).not.toHaveBeenCalled()
   })
 })
