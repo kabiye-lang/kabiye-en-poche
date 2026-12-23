@@ -759,16 +759,16 @@ describe('a content edit never replaces a change made since the page was opened'
     expect(baseUpdate).not.toHaveBeenCalled()
   })
 
-  it('does not report an edited letter id as saved', async () => {
+  it.each([
+    ['alone', {}],
+    ['with another field', { type: 'vowel' }],
+  ])('does not report an edited letter id as saved, %s', async (_label, change) => {
     const letter = { id: 'ɖ', type: 'consonant' }
     db.tables.alphabet_letters = [letter]
-    // The base provider answers an empty change with success and sends nothing. It fails when it is given the new id.
-    const outcome = await dataProvider
-      .update('alphabet_letters', { id: 'ɖ', data: { ...letter, id: 'Ɖ' }, previousData: letter })
-      .then(
-        () => baseUpdate.mock.lastCall?.[1].data,
-        () => 'refused'
-      )
-    expect(outcome).not.toEqual({})
+    const data = { ...letter, ...change, id: 'Ɖ' }
+    await expect(
+      dataProvider.update('alphabet_letters', { id: 'ɖ', data, previousData: letter })
+    ).rejects.toThrow('The ID cannot be changed. Nothing was saved.')
+    expect(baseUpdate).not.toHaveBeenCalled()
   })
 })

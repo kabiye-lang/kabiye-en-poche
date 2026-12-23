@@ -149,6 +149,11 @@ function sameContent(a: unknown, b: unknown): boolean {
  */
 async function updateContent(resource: string, params: UpdateParams): Promise<UpdateResult> {
   const { id, previousData } = params
+  // The id is never sent, so a save that edits it would drop the new id and still report success.
+  const newId = params.data.id
+  if (newId !== undefined && String(newId) !== String(id)) {
+    throw new Error('The ID cannot be changed. Nothing was saved.')
+  }
   if (!previousData) return baseDataProvider.update(resource, params)
   const data = Object.fromEntries(
     Object.entries(changedFields(params.data, previousData)).filter(
@@ -156,14 +161,7 @@ async function updateContent(resource: string, params: UpdateParams): Promise<Up
     )
   )
   const changed = Object.keys(data)
-  if (!changed.length) {
-    // The base provider answers an empty change with success, which would report the new id as saved.
-    const newId = params.data.id
-    if (newId !== undefined && String(newId) !== String(id)) {
-      throw new Error('The ID cannot be changed. Nothing was saved.')
-    }
-    return baseDataProvider.update(resource, { ...params, data })
-  }
+  if (!changed.length) return baseDataProvider.update(resource, { ...params, data })
   const [stored] = await storedRows(resource, [id])
   if (!stored) {
     throw new Error('This page was deleted by someone else. Nothing was saved. Copy your text before you leave.')
