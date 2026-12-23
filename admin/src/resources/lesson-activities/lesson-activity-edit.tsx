@@ -1,5 +1,6 @@
 import {
   Button,
+  DeleteButton,
   Edit,
   NumberInput,
   ReferenceInput,
@@ -16,6 +17,7 @@ import {
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { ActivityDataFormInput, validateActivityData } from '@/components/inputs/activity-data-form'
+import { discardAfterDelete } from '@/hooks/use-unsaved-work'
 
 const LessonActivityEditActions = () => {
   const record = useRecordContext()
@@ -30,11 +32,22 @@ const LessonActivityEditActions = () => {
   )
 }
 
-const LessonActivityEditToolbar = () => (
-  <Toolbar>
-    <SaveButton />
-  </Toolbar>
-)
+const LessonActivityEditToolbar = () => {
+  const record = useRecordContext()
+  return (
+    <Toolbar sx={{ justifyContent: 'space-between' }}>
+      <SaveButton />
+      <DeleteButton
+        mutationMode="pessimistic"
+        mutationOptions={discardAfterDelete}
+        confirmTitle="Delete this activity?"
+        confirmContent="Learners will no longer see it. This cannot be undone."
+        confirmColor="warning"
+        redirect={record?.lesson_id ? `/lessons/${record.lesson_id}/2` : 'list'}
+      />
+    </Toolbar>
+  )
+}
 
 const activityTypeChoices = [
   { id: 'audio', name: 'Audio (single or conversation)' },

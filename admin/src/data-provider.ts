@@ -81,6 +81,9 @@ export const dataProvider: DataProvider = {
     return { data: rows.map((row) => row.id) }
   },
   delete: async (resource, params) => {
+    if (resource === 'lessons') {
+      return baseDataProvider.delete(resource, params).catch((err) => explainLessonInUse(err, params.id))
+    }
     if (resource !== 'audios') return baseDataProvider.delete(resource, params)
     const [stored] = await storedAudios([params.id])
     if (!stored) throw new Error('Audio not found')
@@ -176,6 +179,28 @@ async function updateContent(resource: string, params: UpdateParams): Promise<Up
     )
   }
   return baseDataProvider.update(resource, { ...params, data })
+}
+
+/** How many rows of a resource belong to a lesson, or null when that cannot be read. */
+async function countInLesson(resource: string, lessonId: Identifier): Promise<number | null> {
+  const { count, error } = await table(resource)
+    .select('*', { count: 'exact', head: true })
+    .eq('lesson_id', String(lessonId))
+  return error ? null : count
+}
+
+/** Rethrow a failed lesson delete. When the database refused it for the lesson's content, say what is left in it. */
+async function explainLessonInUse(err: unknown, lessonId: Identifier): Promise<never> {
+  if (errorCode(err) !== '23503') throw err
+  const [sections, activities] = await Promise.all([
+    countInLesson('lesson_contents', lessonId),
+    countInLesson('lesson_activities', lessonId),
+  ])
+  if (sections === null || activities === null || sections + activities === 0) {
+    rethrowReadable(err, 'This lesson is still used by other content. Delete that first.')
+  }
+  const left = `${sections} ${sections === 1 ? 'section' : 'sections'} and ${activities} ${activities === 1 ? 'activity' : 'activities'}`
+  rethrowReadable(err, `This lesson still has ${left}. Delete them first.`)
 }
 
 const names = (rows: RaRecord[]) => rows.map((r) => `"${r.name ?? r.id}"`).join(', ') || 'none'
@@ -354,18 +379,22 @@ async function auditedAudioWrites(rows: Record<string, unknown>[], rawPatch: Rec
   })
 }
 
+/** The Postgres code of a failed write. ra-supabase puts the error in `body`; a Supabase client error carries `code` itself. */
+function errorCode(err: unknown): string | undefined {
+  const error = err as { code?: string; body?: { code?: string } } | undefined
+  return error?.body?.code ?? error?.code
+}
+
 /**
  * The admin message for a failed write. The database refuses an invalid approved row
  * on its own (23505 unique, 23514 check), so a write that slipped past the checks above
- * still gets a plain explanation. ra-supabase puts the Postgres error in `body`;
- * a Supabase client error carries `code` itself.
+ * still gets a plain explanation.
  */
 function readableWriteError(err: unknown): string {
-  const error = err as { message?: string; code?: string; body?: { code?: string } } | undefined
-  const code = error?.body?.code ?? error?.code
+  const code = errorCode(err)
   if (code === '23505') return 'Another approved recording already covers this word/form.'
   if (code === '23514') return 'Approved recordings need kind, text and, for a word, a lexeme.'
-  return error?.message || 'Update failed.'
+  return (err as { message?: string } | undefined)?.message || 'Update failed.'
 }
 
 /** Rethrow with the admin message, keeping the HTTP status so a 401/403 still reaches the auth provider. */

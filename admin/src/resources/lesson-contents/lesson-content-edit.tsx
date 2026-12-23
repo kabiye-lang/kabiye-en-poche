@@ -1,6 +1,7 @@
 import {
   ArrayInput,
   Button,
+  DeleteButton,
   Edit,
   NumberInput,
   ReferenceInput,
@@ -19,6 +20,7 @@ import {
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { AudioUrlInput } from '@/components/inputs/audio-url-input'
 import { MarkdownInput } from '@/components/inputs/markdown-input'
+import { discardAfterDelete } from '@/hooks/use-unsaved-work'
 import { requiredText } from '@/lib/required-text'
 
 import { sectionKindChoices } from './section-kinds'
@@ -36,11 +38,22 @@ const LessonContentEditActions = () => {
   )
 }
 
-const LessonContentEditToolbar = () => (
-  <Toolbar>
-    <SaveButton />
-  </Toolbar>
-)
+const LessonContentEditToolbar = () => {
+  const record = useRecordContext()
+  return (
+    <Toolbar sx={{ justifyContent: 'space-between' }}>
+      <SaveButton />
+      <DeleteButton
+        mutationMode="pessimistic"
+        mutationOptions={discardAfterDelete}
+        confirmTitle="Delete this section?"
+        confirmContent="Learners will no longer see it. This cannot be undone."
+        confirmColor="warning"
+        redirect={record?.lesson_id ? `/lessons/${record.lesson_id}/1` : 'list'}
+      />
+    </Toolbar>
+  )
+}
 
 export const LessonContentEdit = () => (
   <Edit
