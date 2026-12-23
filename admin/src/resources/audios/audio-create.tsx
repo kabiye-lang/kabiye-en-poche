@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Create, useNotify, useRedirect, useUpdate } from 'react-admin'
 
 import { Input } from '@/components/ui/input'
+import { useSaveLock } from '@/hooks/use-save-lock'
 import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 import { checkApproval, DEFAULT_AUDIO_REVIEW, matchesReviewed, normaliseAudio } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
@@ -32,7 +33,8 @@ export const AudioCreate = () => {
   const chunksRef = useRef<Blob[]>([])
 
   const hasAudio = file || recordedBlob
-  const release = useUnsavedWork(
+  const fields = useSaveLock<HTMLDivElement>(uploading)
+  const { release } = useUnsavedWork(
     recording ||
       Boolean(hasAudio || name.trim() || description.trim() || tags.trim()) ||
       !matchesReviewed(normaliseAudio({ ...review }), normaliseAudio({ ...DEFAULT_AUDIO_REVIEW }))
@@ -155,100 +157,102 @@ export const AudioCreate = () => {
   return (
     <Create>
       <form onSubmit={handleSubmit} className="max-w-md space-y-4 p-6">
-        <div>
-          <div className="mb-2 flex gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('record')
-                setFile(null)
-              }}
-              className={`text-sm font-medium ${mode === 'record' ? 'text-primary' : 'text-muted-foreground'}`}
-            >
-              Record
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('upload')
-                clearRecorded()
-              }}
-              className={`text-sm font-medium ${mode === 'upload' ? 'text-primary' : 'text-muted-foreground'}`}
-            >
-              Upload file
-            </button>
-          </div>
-          {mode === 'upload' && (
-            <input
-              type="file"
-              accept="audio/*"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="border-input block w-full rounded-md border px-3 py-2"
-            />
-          )}
-          {mode === 'record' && (
-            <div className="space-y-2">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={trimEnabled} onChange={(e) => setTrimEnabled(e.target.checked)} />
-                <span className="text-sm">Trim silence at start/end</span>
-              </label>
-              {!recordedBlob ? (
-                recording ? (
-                  <button
-                    type="button"
-                    onClick={stopRecording}
-                    className="rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600"
-                  >
-                    Stop
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={startRecording}
-                    className="bg-primary hover:bg-primary/90 rounded px-4 py-2 text-white"
-                  >
-                    Start recording
-                  </button>
-                )
-              ) : (
-                <div className="space-y-2">
-                  <audio controls src={URL.createObjectURL(recordedBlob)} className="w-full" />
-                  <button
-                    type="button"
-                    onClick={clearRecorded}
-                    className="text-muted-foreground text-sm hover:underline"
-                  >
-                    Record again
-                  </button>
-                </div>
-              )}
+        <div ref={fields} className="space-y-4">
+          <div>
+            <div className="mb-2 flex gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('record')
+                  setFile(null)
+                }}
+                className={`text-sm font-medium ${mode === 'record' ? 'text-primary' : 'text-muted-foreground'}`}
+              >
+                Record
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('upload')
+                  clearRecorded()
+                }}
+                className={`text-sm font-medium ${mode === 'upload' ? 'text-primary' : 'text-muted-foreground'}`}
+              >
+                Upload file
+              </button>
             </div>
-          )}
+            {mode === 'upload' && (
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                className="border-input block w-full rounded-md border px-3 py-2"
+              />
+            )}
+            {mode === 'record' && (
+              <div className="space-y-2">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={trimEnabled} onChange={(e) => setTrimEnabled(e.target.checked)} />
+                  <span className="text-sm">Trim silence at start/end</span>
+                </label>
+                {!recordedBlob ? (
+                  recording ? (
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className="rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600"
+                    >
+                      Stop
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startRecording}
+                      className="bg-primary hover:bg-primary/90 rounded px-4 py-2 text-white"
+                    >
+                      Start recording
+                    </button>
+                  )
+                ) : (
+                  <div className="space-y-2">
+                    <audio controls src={URL.createObjectURL(recordedBlob)} className="w-full" />
+                    <button
+                      type="button"
+                      onClick={clearRecorded}
+                      className="text-muted-foreground text-sm hover:underline"
+                    >
+                      Record again
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div>
+            <label className="text-sm font-medium">Name *</label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Audio name" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Description</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional description"
+              className="border-input mt-1 w-full rounded-md border px-3 py-2"
+              rows={2}
+            />
+          </div>
+          <div>
+            <label className="text-sm font-medium">Tags *</label>
+            <Input
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              placeholder="Comma-separated tags (required to find audios)"
+              className="mt-1"
+            />
+          </div>
+          <AudioReviewFieldsInput value={review} onChange={setReview} />
         </div>
-        <div>
-          <label className="text-sm font-medium">Name *</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Audio name" className="mt-1" />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Description</label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Optional description"
-            className="border-input mt-1 w-full rounded-md border px-3 py-2"
-            rows={2}
-          />
-        </div>
-        <div>
-          <label className="text-sm font-medium">Tags *</label>
-          <Input
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            placeholder="Comma-separated tags (required to find audios)"
-            className="mt-1"
-          />
-        </div>
-        <AudioReviewFieldsInput value={review} onChange={setReview} />
         <div className="flex gap-2">
           <button
             type="submit"

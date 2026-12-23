@@ -5,8 +5,8 @@ import { useBlocker } from 'react-router-dom'
 
 import { confirmLeave, hasUnsavedWork } from '@/hooks/use-unsaved-work'
 
-/** The tabs of one form are one page: /lessons/<id> and /lessons/<id>/1. */
-const page = (pathname: string) => pathname.replace(/\/\d{1,2}$/, '')
+/** The tabs of a lesson are one page: /lessons/<id> and /lessons/<id>/1. */
+const page = (pathname: string) => pathname.replace(/^(\/lessons\/[^/]+)\/\d{1,2}$/, '$1')
 
 const leavesUnsavedWork: BlockerFunction = ({ currentLocation, nextLocation }) =>
   hasUnsavedWork() && page(currentLocation.pathname) !== page(nextLocation.pathname)

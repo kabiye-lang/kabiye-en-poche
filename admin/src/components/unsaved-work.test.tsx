@@ -225,26 +225,31 @@ describe('leaving a page with unsaved work', () => {
     expect(router.state.location.pathname).toBe('/units')
   })
 
-  it('asks about text typed while a save was running', async () => {
-    let finishSave = () => {}
+  it('lets nobody type while a save is running, and unlocks the form when the save is refused', async () => {
+    let refuse = () => {}
     await renderAdmin('/topics/t1', {
-      getList: async () => ({ data: [], total: 0 }),
       getOne: async () => ({ data: { id: 't1', name: 'Greetings' } }),
       update: () =>
-        new Promise((resolve) => {
-          finishSave = () => resolve({ data: { id: 't1', name: 'First' } })
+        new Promise((_, reject) => {
+          refuse = () => reject(new Error('Refused by the server'))
         }),
     })
     const name = await field('input[name="name"]')
     await waitFor(() => name.value === 'Greetings', 'the record')
     await type(name, 'First')
+    name.focus()
     await click('button', 'Save')
     await settle()
-    await type(name, 'First and second')
-    await act(async () => finishSave())
-    await waitFor(() => confirm.mock.calls.length > 0 || byText('p', 'The topics'), 'a question or the topics')
 
-    expect(confirm).toHaveBeenCalledTimes(1)
+    const form = name.closest('form')
+    expect(form?.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).not.toBe(name)
+
+    await act(async () => refuse())
+    await waitFor(() => document.body.textContent?.includes('Refused by the server'), 'the refusal')
+    await settle()
+    expect(form?.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(name)
   })
 
   it('asks when a section is saved while a recording waits in its picker', async () => {

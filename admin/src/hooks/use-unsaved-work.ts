@@ -15,14 +15,24 @@ export function confirmLeave(): boolean {
 }
 
 /**
- * Registers unsaved work while `active` is true. The returned function takes it off the
- * list after a save, at once: call it before the redirect. The key then stays off until
- * `active` has been false again, because the effect runs only when `active` changes.
+ * Registers unsaved work while `active` is true.
+ *
+ * `release()` takes it off the list after a save, at once: call it before the redirect. The
+ * key then stays off until `active` has been false again, because the effect runs only when
+ * `active` changes.
+ *
+ * `otherWork()` is null when nothing else is unsaved. Otherwise it returns a function that
+ * takes exactly that other work off the list, and not what is registered later.
  */
-export function useUnsavedWork(active: boolean): () => void {
+export function useUnsavedWork(active: boolean) {
   const [key] = useState(() => ({}))
   const release = useCallback(() => {
     pending.delete(key)
+  }, [key])
+
+  const otherWork = useCallback(() => {
+    const others = [...pending].filter((other) => other !== key)
+    return others.length > 0 ? () => others.forEach((other) => pending.delete(other)) : null
   }, [key])
 
   useEffect(() => {
@@ -31,7 +41,7 @@ export function useUnsavedWork(active: boolean): () => void {
     return release
   }, [active, key, release])
 
-  return release
+  return { release, otherWork }
 }
 
 /**
