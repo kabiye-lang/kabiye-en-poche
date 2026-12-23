@@ -11,3 +11,6 @@ Spec: `docs/specs/SPEC-admin-layout-keyboard.md`
 - 2026-12-23, the 2 test rows are deleted.
 - 2026-12-23, open: Tab does not leave the Markdown field (it types spaces). The spec has the detail.
 - 2026-12-23, open: at 375 px five list tables are wider than the screen. Units and lessons were before, and the Edit column adds 23 to 66 px.
+- 2026-12-23, verify step skipped: layout, font and keyboard focus only. The browser checks of the spec cover it.
+- 2026-12-23, diff review of `5c83b39`: SHIP in the first round, by the Claude `reviewer` agent (Codex at its limit, OpenCode skipped by the lane rule). Five P3 open in `review-notes/fix-admin-layout-keyboard.md`. No code change after it.
+- 2026-12-23, gates run again by the loop session on the same code, one after the other: 160 unit tests, types and build pass.
