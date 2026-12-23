@@ -24,6 +24,7 @@ const unsupported: [string, Blob][] = [
   ['FLAC', blobOf('fLaC\x00\x00\x00\x22\x10\x00\x10\x00', 'audio/flac')],
   ['raw AAC', blobOf('\xff\xf1\x50\x80\x02\x1f\xfc\xde\x02\x00\x4c\x61', 'audio/aac')],
   ['UTF-16 text', blobOf('\xff\xfek\x00e\x00', 'audio/mpeg')],
+  ['an AVI video (RIFF, not WAVE)', blobOf('RIFF\x24\x00\x00\x00AVI LIST', 'audio/wav')],
   ['an empty file', blobOf('', 'audio/wav')],
 ]
 
@@ -155,6 +156,7 @@ describe('uploadAudioToStorage', () => {
     ['Ogg', blobOf('OggS\x00\x02\x00\x00\x00\x00\x00\x00', 'application/ogg'), 'ogg', 'audio/ogg'],
     ['MP3 with an ID3 tag', blobOf('ID3\x04\x00\x00\x00\x00\x00\x23TS'), 'mp3', 'audio/mpeg'],
     ['MP3 without a tag', blobOf('\xff\xfb\x90\x64\x00\x0f\xf0\x00\x00\x69\x00\x00'), 'mp3', 'audio/mpeg'],
+    ['MP3 of 22 kHz without a tag', blobOf('\xff\xf3\x40\xc4\x00\x14\x60\x6e\x78\x1f\x58\x18'), 'mp3', 'audio/mpeg'],
   ])('stores %s by its bytes', async (_what, blob, extension, type) => {
     const { storagePath, mimeType } = await uploadAudioToStorage(blob)
 
