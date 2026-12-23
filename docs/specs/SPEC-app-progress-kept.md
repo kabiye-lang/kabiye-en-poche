@@ -85,4 +85,4 @@ This is a JavaScript change with no native part. It reaches learners only with a
    - for the finish button, in `mobile/src/screens/__tests__/lesson-path.test.tsx`, which already renders the screen with a mock of `useMyWords`: `addMet` fails at the end of the walk, the tap on the finish button saves the words and then the lesson. When it fails again, the message shows and the lesson is not recorded.
 2. By hand on a simulator with a development build: put a damaged text in `user_progress`, finish a lesson, and check that the lesson is recorded and that the copy exists. Then "Reset progress" removes both.
 3. By hand: a normal lesson from start to end, then a restart of the app. The lesson is still done, and its words are in My words.
-4. `pnpm --filter mobile test`, `check-types` and `lint:check` pass.
+4. `pnpm --filter ./mobile test`, `check-types` and `lint:check` pass. (`--filter mobile` matches no package and still exits 0.)
