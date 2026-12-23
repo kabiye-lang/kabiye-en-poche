@@ -32,11 +32,16 @@ Added on 23 Dec 2026, after the check in Chromium. The `nohighlight` build has n
 4. The wrapper gets `w-full`. Without it the editor shrinks to 480 px on every form.
 5. The input and the preview scroll together again. The package listens on the area around the input, and now the textarea itself scrolls. The wrapper syncs the two panes with a scroll handler. Only the pane under the pointer leads, as in the package.
 
+Added on 23 Dec 2026, owner's decision after the diff review:
+
+6. The preview keeps the address of a link or an image only when it starts with `http:`, `https:`, `mailto:` or `#`. Any other address is dropped: the link text stays, with no `href`. This goes through `previewOptions.urlTransform`. Today React alone blocks a `javascript:` link, because the package passes every address through unchanged. `#` stays because the preview makes such links itself, for headings and footnotes. Relative addresses are not on the list: no lesson section of the local copy holds a link of any type.
+
 ## What is lost
 
 - Code colouring in the preview. Lessons hold no code.
 - Markdown colouring in the input. The text there is now plain.
 - Tab to indent a list. Spaces do the same.
+- Relative links and images, and other address types (`tel:`, `data:`), in the preview. They stay in the text.
 - HTML in the preview. No section, CMS page or alphabet letter of the local copy holds any.
 
 ## Rejected
@@ -55,4 +60,5 @@ No table, column, policy, view or function changes. No stored text is rewritten.
 2. In the same file, for R5: a dispatched Tab keydown in the textarea is not `defaultPrevented`, and the text does not change. jsdom does not move the focus, so point 3 is the real check.
 3. By hand in Chromium: with that text on the section edit page, `window.__svg` and `window.__frame` stay undefined. On `origin/develop` both are 1. Tab goes from the first field of the section form to Save, and Shift+Tab goes back.
 4. In Chromium, at 1280 px, the editor is as wide as the other fields. With a long text, the wheel over one pane scrolls the other one too, in both directions.
-5. `pnpm --filter admin test`, `check-types` and `build` pass.
+5. A test that fails before change 6: a `javascript:` link, a `data:` link and a `javascript:` image in the text give no `href` and no `src`, and the link text still shows. `https:`, `mailto:` and `#` links keep their address.
+6. `pnpm --filter admin test`, `check-types` and `build` pass.
