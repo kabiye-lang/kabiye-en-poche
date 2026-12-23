@@ -17,3 +17,4 @@ Shipped or dropped specs and task lists. Archived files stay as written; new wor
 | SPEC-ios-dynamic-frameworks.md | Shipped (#107): iOS builds with dynamic frameworks for Firebase 27 (SPM-only). forceStaticLinking, with-firebase-configure and the unused auth pod were removed | 2026-11 |
 | SPEC-speaker-spot-letter.md | Shipped (#109): the speaker path gets app-built "spot the letter" steps (2+ Kabiyè-only letters, no authored spelling, at most 3 per lesson, not counted as practised or spelled): 112 lessons, 179 steps | 2026-11 |
 | review-notes-feat-speaker-spot-letter.md | Review notes of feat/speaker-spot-letter: same-vendor SHIP, 1 P2 open for the owner (the Finish review line counts built steps), 4 P3 | 2026-11 |
+| audio-bucket-private.md | Replaced by `docs/specs/SPEC-audio-private-review-bucket.md` (its option 2: a private bucket for review, the public one for approved recordings) | 2026-12 |
