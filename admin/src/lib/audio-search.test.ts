@@ -14,8 +14,12 @@ describe('audioSearchFilter', () => {
 
   it.each([
     ['50%', String.raw`name.ilike."%50\\%%",tags.cs."{\"50%\"}"`],
-    ['"q"', String.raw`name.ilike."%\"q\"%",kbp_key.ilike."%q%",tags.cs."{\"\\\"q\\\"\"}"`],
+    ['"q"', String.raw`name.ilike."%\"q\"%",tags.cs."{\"\\\"q\\\"\"}"`],
   ])('escapes %s', (term, expected) => {
     expect(audioSearchFilter(term)).toBe(expected)
+  })
+
+  it.each(['a_12', 'kéɖè 2', '(a)'])('leaves the Kabiyè text out for %s, whose key would match far too much', (term) => {
+    expect(audioSearchFilter(term)).not.toContain('kbp_key')
   })
 })

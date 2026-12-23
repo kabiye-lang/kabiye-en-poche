@@ -21,6 +21,9 @@ interface AudioPickerModalProps {
   onSelect: (_url: string) => void
 }
 
+/** The most recordings the picker shows. It asks for one more, to know when the list is cut. */
+const MAX_SHOWN = 50
+
 export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalProps) {
   const [tab, setTab] = useState<'search' | 'record'>('search')
   const [audios, setAudios] = useState<AudioRecord[]>([])
@@ -54,7 +57,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
         .filter('status', 'eq', 'approved')
         .filter('source', 'eq', 'native')
         .order('created_at', { ascending: false })
-        .limit(50)
+        .limit(MAX_SHOWN + 1)
       const filter = audioSearchFilter(search)
       if (filter) query = query.or(filter)
       const { data, error } = await query
@@ -193,7 +196,12 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
                 <p className="text-muted-foreground text-sm">No approved native audios found</p>
               ) : (
                 <div className="space-y-2">
-                  {audios.map((a) => (
+                  {audios.length > MAX_SHOWN && (
+                    <p className="text-muted-foreground text-sm">
+                      Only the {MAX_SHOWN} newest recordings are shown. Type more of the name to find an older one.
+                    </p>
+                  )}
+                  {audios.slice(0, MAX_SHOWN).map((a) => (
                     <div key={a.id} className="border-input flex items-center justify-between rounded border p-2">
                       <div>
                         <p className="font-medium">{a.name}</p>
