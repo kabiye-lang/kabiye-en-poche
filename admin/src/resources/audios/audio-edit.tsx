@@ -165,7 +165,7 @@ function AudioEditForm() {
 
       if (newBlob) {
         assertAudioSize(newBlob)
-        const { storagePath, mimeType } = await uploadAudioToStorage(newBlob, fileName).catch((err: unknown) => {
+        const { storagePath, mimeType } = await uploadAudioToStorage(newBlob).catch((err: unknown) => {
           throw new Error(`Nothing was saved. ${err instanceof Error ? err.message : 'Upload failed'}`)
         })
         payload.storage_path = storagePath
@@ -258,7 +258,7 @@ function AudioEditForm() {
         {replaceMode === 'upload' && (
           <input
             type="file"
-            accept="audio/*"
+            accept="audio/*,.webm,.ogg"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             className="border-input block w-full rounded-md border px-3 py-2"
           />

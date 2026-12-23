@@ -173,7 +173,7 @@ export const AudioCreate = () => {
           {mode === 'upload' && (
             <input
               type="file"
-              accept="audio/*"
+              accept="audio/*,.webm,.ogg"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               className="border-input block w-full rounded-md border px-3 py-2"
             />
