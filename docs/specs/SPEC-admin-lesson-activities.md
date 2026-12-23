@@ -26,6 +26,7 @@ Repo: kabiye-en-poche. Closes two faults found on the way in the audit: `K-B9.md
   - A text: it must be non-blank and equal one option in some language.
   - An array, a number, a boolean, or an object with a value that is not a text, `null` or `undefined`: `Correct answer is required`.
   - An object: at least one non-blank answer, and each non-blank answer must equal an option of its own language.
+  - Added in review, 23 Dec 2026: each `options` entry is a list, `null` or `undefined`. English and French learners must each see options, and the list they see must hold an option at the position of the right answer. The list they see is the one of `quiz-step.tsx`: `options[lang] ?? options.en`, then `kbp` when that one is empty. The owner's side approved the refusal of a row that shows no options. No stored row is changed.
   - The messages: `Correct answer is required` and `The correct answer (EN) must be the same as one of the EN options`. The language is named for an object. For a text: `The correct answer must be the same as one of the options`.
 
 ### `activity-data-form.tsx`
