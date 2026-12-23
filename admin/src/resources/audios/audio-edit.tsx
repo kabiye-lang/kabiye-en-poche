@@ -24,7 +24,7 @@ import {
   reviewedSnapshot,
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { deleteTake, PublishError, uploadAudioToStorage } from '@/lib/audio-upload'
+import { assertAudioSize, deleteTake, PublishError, recordingFileName, uploadAudioToStorage } from '@/lib/audio-upload'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -60,6 +60,7 @@ function AudioEditForm() {
   const [tags, setTags] = useState('')
   const [review, setReview] = useState<AudioReviewFields>(DEFAULT_AUDIO_REVIEW)
   const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
   // The record as it was when the draft was filled in: what the reviewer is looking at.
   const [opened, setOpened] = useState<RaRecord | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -118,71 +119,65 @@ function AudioEditForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!record) return
-
-    const tagsArr = tags
-      ? tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : []
-    if (tagsArr.length === 0) {
-      notify('At least one tag is required to find audios later', { type: 'warning' })
-      return
-    }
-    const payload: Record<string, unknown> = {
-      name: name.trim() || record.name,
-      description: description.trim() || null,
-      tags: tagsArr,
-      ...review,
-    }
-    // Check before any upload, so a refused approval leaves no orphan file in storage.
-    const blocker =
-      review.status === 'approved'
-        ? await checkApproval({ ...opened, ...review }).catch((err: Error) => err.message)
-        : null
-    if (blocker) {
-      notify(blocker, { type: 'warning' })
-      return
-    }
-
-    let newStoragePath: string | null = null
-    let newMimeType: string | undefined
-
-    if (replaceMode === 'upload' && file) {
-      const { storagePath, mimeType } = await uploadAudioToStorage(file, name.trim() || file.name)
-      newStoragePath = storagePath
-      newMimeType = mimeType
-      payload.name = name.trim() || file.name
-    } else if (replaceMode === 'record' && recordedBlob) {
-      let blob: Blob
-      let fileName: string
-      if (trimEnabled) {
-        blob = await trimSilence(recordedBlob)
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.wav'
-      } else {
-        blob = recordedBlob
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.webm'
-      }
-      const { storagePath, mimeType } = await uploadAudioToStorage(blob, fileName)
-      newStoragePath = storagePath
-      newMimeType = mimeType
-      payload.name = name.trim() || fileName.replace(/\.(wav|webm)$/, '')
-    }
-
-    if (newStoragePath) {
-      payload.storage_path = newStoragePath
-      payload.mime_type = newMimeType || 'audio/webm'
-      payload.updated_at = new Date().toISOString()
-    }
-
+    // A ref, not the state: two clicks in one render both read the old state.
+    if (!record || submitting.current) return
+    submitting.current = true
     setSaving(true)
+    let leaving = false
     try {
+      const tagsArr = tags
+        ? tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      if (tagsArr.length === 0) {
+        notify('At least one tag is required to find audios later', { type: 'warning' })
+        return
+      }
+      const payload: Record<string, unknown> = {
+        name: name.trim() || record.name,
+        description: description.trim() || null,
+        tags: tagsArr,
+        ...review,
+      }
+      // Check before any upload, so a refused approval leaves no orphan file in storage.
+      const blocker =
+        review.status === 'approved'
+          ? await checkApproval({ ...opened, ...review }).catch((err: Error) => err.message)
+          : null
+      if (blocker) {
+        notify(blocker, { type: 'warning' })
+        return
+      }
+
+      let newBlob: Blob | null = null
+      let fileName = ''
+      if (replaceMode === 'upload' && file) {
+        newBlob = file
+        fileName = name.trim() || file.name
+        payload.name = fileName
+      } else if (replaceMode === 'record' && recordedBlob) {
+        newBlob = trimEnabled ? await trimSilence(recordedBlob) : recordedBlob
+        fileName = recordingFileName(name, newBlob)
+        payload.name = name.trim() || fileName.replace(/\.(webm|wav|m4a|mp3|ogg)$/, '')
+      }
+
+      if (newBlob) {
+        assertAudioSize(newBlob)
+        const { storagePath, mimeType } = await uploadAudioToStorage(newBlob, fileName).catch((err: unknown) => {
+          throw new Error(`Nothing was saved. ${err instanceof Error ? err.message : 'Upload failed'}`)
+        })
+        payload.storage_path = storagePath
+        payload.mime_type = mimeType || 'audio/webm'
+        payload.updated_at = new Date().toISOString()
+      }
+
       // returnPromise: the data provider can refuse the write, and the catch below must see it.
       // previousData is what the draft was filled from, not the latest refetch: the data
       // provider refuses the approval if the row no longer matches it.
       await update('audios', { id: record.id, data: payload, previousData: opened ?? record }, { returnPromise: true })
-      if (newStoragePath && record.storage_path) {
+      if (newBlob && record.storage_path) {
         try {
           await deleteTake(record.storage_path)
         } catch (err) {
@@ -192,15 +187,20 @@ function AudioEditForm() {
       notify('ra.notification.updated', { messageArgs: { smart_count: 1 } })
       // saving stays true: the page leaves, and the refetch of the saved row must not
       // read as someone else's change.
+      leaving = true
       redirect('list', 'audios')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
       if (err instanceof PublishError) {
         // The row is saved, so the page leaves as it does after a save.
+        leaving = true
         redirect('list', 'audios')
-        return
       }
-      setSaving(false)
+    } finally {
+      if (!leaving) {
+        submitting.current = false
+        setSaving(false)
+      }
     }
   }
 

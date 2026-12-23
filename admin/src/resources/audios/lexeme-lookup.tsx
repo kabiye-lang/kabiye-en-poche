@@ -53,6 +53,8 @@ export function LexemeLookup({ value, onChange }: LexemeLookupProps) {
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
+        // Enter must not submit the form around this search.
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
         placeholder={value ? 'Search to change the lexeme' : 'Search the dictionary by headword, e.g. keɖe'}
       />
       {error && <p className="text-xs text-red-700">{error}</p>}

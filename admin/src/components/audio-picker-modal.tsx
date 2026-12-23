@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { trimSilence } from '@/lib/audio-trim'
-import { getAudioPublicUrl, uploadAudio } from '@/lib/audio-upload'
+import { assertAudioSize, getAudioPublicUrl, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 import { supabase } from '@/supabase'
 
 interface AudioRecord {
@@ -27,6 +27,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   const [recording, setRecording] = useState(false)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
   const [uploading, setUploading] = useState(false)
+  const submitting = useRef(false)
   const [trimEnabled, setTrimEnabled] = useState(true)
   const [recordName, setRecordName] = useState('')
   const [recordDescription, setRecordDescription] = useState('')
@@ -92,30 +93,25 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   }
 
   const handleUpload = async () => {
-    if (!recordedBlob) return
-    const tagsArr = recordTags
-      ? recordTags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : []
-    if (tagsArr.length === 0) {
-      alert('At least one tag is required to find audios later')
-      return
-    }
+    // A ref, not the state: two clicks in one render both read the old state.
+    if (!recordedBlob || submitting.current) return
+    submitting.current = true
     setUploading(true)
     try {
-      let blob: Blob
-      let fileName: string
-      if (trimEnabled) {
-        blob = await trimSilence(recordedBlob)
-        fileName = (recordName.trim() || `audio-${Date.now()}`) + '.wav'
-      } else {
-        blob = recordedBlob
-        fileName = (recordName.trim() || `audio-${Date.now()}`) + '.webm'
+      const tagsArr = recordTags
+        ? recordTags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      if (tagsArr.length === 0) {
+        alert('At least one tag is required to find audios later')
+        return
       }
+      const blob = trimEnabled ? await trimSilence(recordedBlob) : recordedBlob
+      assertAudioSize(blob)
       await uploadAudio(blob, {
-        name: fileName,
+        name: recordingFileName(recordName, blob),
         description: recordDescription.trim() || undefined,
         tags: tagsArr,
       })
@@ -127,8 +123,14 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
       console.error(err)
       alert(err instanceof Error ? err.message : 'Upload failed')
     } finally {
+      submitting.current = false
       setUploading(false)
     }
+  }
+
+  // The modal sits inside the form of the page: Enter in a field must not save that page.
+  const keepEnterInModal = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
   }
 
   const handleSelect = (storagePath: string) => {
@@ -140,7 +142,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onKeyDown={keepEnterInModal}>
       <div className="bg-background max-h-[85vh] w-full max-w-lg overflow-hidden rounded-lg shadow-xl">
         <div className="border-border flex border-b px-4 py-2">
           <button

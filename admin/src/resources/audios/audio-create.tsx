@@ -6,7 +6,7 @@ import { Create, useNotify, useRedirect, useUpdate } from 'react-admin'
 import { Input } from '@/components/ui/input'
 import { checkApproval, DEFAULT_AUDIO_REVIEW } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { PublishError, uploadAudio } from '@/lib/audio-upload'
+import { assertAudioSize, PublishError, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -26,6 +26,7 @@ export const AudioCreate = () => {
   const [tags, setTags] = useState('')
   const [review, setReview] = useState<AudioReviewFields>(DEFAULT_AUDIO_REVIEW)
   const [uploading, setUploading] = useState(false)
+  const submitting = useRef(false)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
 
@@ -60,42 +61,41 @@ export const AudioCreate = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    let blobToUpload: Blob | null = null
-    let fileName = ''
-    if (file) {
-      blobToUpload = file
-      fileName = name.trim() || file.name
-    } else if (recordedBlob) {
-      if (trimEnabled) {
-        blobToUpload = await trimSilence(recordedBlob)
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.wav'
-      } else {
-        blobToUpload = recordedBlob
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.webm'
-      }
-    }
-    if (!blobToUpload) {
-      notify('Please upload a file or record audio', { type: 'warning' })
-      return
-    }
-    const tagsArr = tags
-      ? tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : []
-    if (tagsArr.length === 0) {
-      notify('At least one tag is required to find audios later', { type: 'warning' })
-      return
-    }
-    const blocker =
-      review.status === 'approved' ? await checkApproval({ ...review }).catch((err: Error) => err.message) : null
-    if (blocker) {
-      notify(blocker, { type: 'warning' })
-      return
-    }
+    // A ref, not the state: two clicks in one render both read the old state.
+    if (submitting.current) return
+    submitting.current = true
     setUploading(true)
     try {
+      let blobToUpload: Blob | null = null
+      let fileName = ''
+      if (file) {
+        blobToUpload = file
+        fileName = name.trim() || file.name
+      } else if (recordedBlob) {
+        blobToUpload = trimEnabled ? await trimSilence(recordedBlob) : recordedBlob
+        fileName = recordingFileName(name, blobToUpload)
+      }
+      if (!blobToUpload) {
+        notify('Please upload a file or record audio', { type: 'warning' })
+        return
+      }
+      const tagsArr = tags
+        ? tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      if (tagsArr.length === 0) {
+        notify('At least one tag is required to find audios later', { type: 'warning' })
+        return
+      }
+      assertAudioSize(blobToUpload)
+      const blocker =
+        review.status === 'approved' ? await checkApproval({ ...review }).catch((err: Error) => err.message) : null
+      if (blocker) {
+        notify(blocker, { type: 'warning' })
+        return
+      }
       const created = await uploadAudio(blobToUpload, {
         name: fileName || `audio-${Date.now()}`,
         description: description.trim() || undefined,
@@ -128,6 +128,7 @@ export const AudioCreate = () => {
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Upload failed', { type: 'error' })
     } finally {
+      submitting.current = false
       setUploading(false)
     }
   }

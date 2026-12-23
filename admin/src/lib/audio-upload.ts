@@ -1,5 +1,15 @@
 import { supabase } from '@/supabase'
 
+/** The limit of the upload-audio function. */
+export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
+
+/** Refuse a file over the limit. Call it on the final blob, before any upload. */
+export function assertAudioSize(blob: Blob): void {
+  if (blob.size <= MAX_AUDIO_BYTES) return
+  const size = (blob.size / (1024 * 1024)).toFixed(1)
+  throw new Error(`The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved.`)
+}
+
 export interface UploadAudioResult {
   id: string
   storage_path: string
@@ -117,6 +127,17 @@ export function getExtension(blob: Blob, fileName: string): string {
   if (mime.includes('mp4')) return 'm4a'
   if (mime.includes('ogg')) return 'ogg'
   return 'webm'
+}
+
+const AUDIO_EXTENSION_SUFFIX = new RegExp(`\\.(${AUDIO_EXTENSIONS.join('|')})$`, 'i')
+
+/**
+ * Name a recording after what it holds: Safari records MP4, and refuses to play MP4 bytes
+ * from a file named .webm.
+ */
+export function recordingFileName(name: string, blob: Blob): string {
+  const base = name.trim().replace(AUDIO_EXTENSION_SUFFIX, '')
+  return `${base || `audio-${Date.now()}`}.${getExtension(blob, '')}`
 }
 
 /** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */

@@ -9,7 +9,8 @@ vi.mock('@/supabase', () => ({
   },
 }))
 
-const { getExtension, uploadAudio } = await import('./audio-upload')
+const { assertAudioSize, getExtension, MAX_AUDIO_BYTES, recordingFileName, uploadAudio } =
+  await import('./audio-upload')
 
 describe('getExtension', () => {
   it('trusts a known extension on the filename over the blob MIME type', () => {
@@ -47,6 +48,32 @@ describe('getExtension', () => {
   it('accepts oga, which is in the allowlist but has no MIME branch', () => {
     // oga only ever arrives via the filename; audio/ogg maps to 'ogg'.
     expect(getExtension(new Blob([], { type: '' }), 'clip.oga')).toBe('oga')
+  })
+})
+
+describe('recordingFileName', () => {
+  const mp4 = new Blob([], { type: 'audio/mp4' })
+
+  it.each([
+    ['keɖe', mp4, 'keɖe.m4a'],
+    ['take.wav', mp4, 'take.m4a'],
+    [' take ', new Blob([], { type: 'audio/webm;codecs=opus' }), 'take.webm'],
+    ['take', new Blob([], { type: 'audio/wav' }), 'take.wav'],
+  ])('names %j after the bytes it holds', (name, blob, expected) => {
+    expect(recordingFileName(name, blob)).toBe(expected)
+  })
+
+  it('makes a name when there is none', () => {
+    expect(recordingFileName(' ', mp4)).toMatch(/^audio-\d+\.m4a$/)
+  })
+})
+
+describe('assertAudioSize', () => {
+  it('accepts the limit itself and refuses one byte more', () => {
+    expect(() => assertAudioSize(new Blob([new Uint8Array(MAX_AUDIO_BYTES)]))).not.toThrow()
+    expect(() => assertAudioSize(new Blob([new Uint8Array(MAX_AUDIO_BYTES + 1)]))).toThrow(
+      'The file is too large: 10.0 MB. The limit is 10 MB. Nothing was saved.'
+    )
   })
 })
 
