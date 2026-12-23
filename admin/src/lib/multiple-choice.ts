@@ -44,18 +44,22 @@ export function answersByLanguage(data: MultipleChoiceData): Record<string, stri
 }
 
 /**
- * Refuses a list that is too short to hold the right answer, for a learner in English or French.
+ * Refuses a row that leaves a learner in English or French with no options, or with a list too
+ * short to hold the right answer.
  *
  * Follows `quiz-step.tsx` in mobile for the list on screen, and `correctIndex` for the position.
  */
-function shortListError(lists: [string, unknown[]][], answer: string | Record<string, unknown>): string | undefined {
+function shownListError(lists: [string, unknown[]][], answer: string | Record<string, unknown>): string | undefined {
   const options: Record<string, unknown[] | undefined> = Object.fromEntries(lists)
 
   for (const lang of ['en', 'fr']) {
     const own = options[lang] ? lang : 'en'
     const shown = options[own]?.length ? own : 'kbp'
     const list = options[shown]
-    if (!list?.length) continue
+    if (!list?.length) {
+      const learners = lang === 'en' ? 'English' : 'French'
+      return `${learners} learners would see no options: add ${LANGUAGE_NAMES[lang]} or Kabiyè options`
+    }
 
     const positions =
       typeof answer === 'string'
@@ -86,7 +90,7 @@ export function multipleChoiceError(data: MultipleChoiceData): string | undefine
     if (!answer.trim()) return 'Correct answer is required'
     if (!lists.some(([, list]) => list.includes(answer)))
       return 'The correct answer must be the same as one of the options'
-    return shortListError(lists, answer)
+    return shownListError(lists, answer)
   }
 
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return 'Correct answer is required'
@@ -101,5 +105,5 @@ export function multipleChoiceError(data: MultipleChoiceData): string | undefine
       return `The correct answer (${name}) must be the same as one of the ${name} options`
     }
   }
-  return shortListError(lists, answer as Record<string, unknown>)
+  return shownListError(lists, answer as Record<string, unknown>)
 }

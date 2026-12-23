@@ -57,6 +57,16 @@ describe('multipleChoiceError', () => {
       { options: { en, fr: ['un'] }, correct_answer: { en: 'two' } },
       'The FR options have no option at the position of the correct answer',
     ],
+    [
+      'options only in French',
+      { options: { fr }, correct_answer: 'deux' },
+      'English learners would see no options: add EN or Kabiyè options',
+    ],
+    [
+      'an empty French list, which the app does not replace with the English one',
+      { options: { en, fr: [] }, correct_answer: 'two' },
+      'French learners would see no options: add FR or Kabiyè options',
+    ],
   ])('refuses %s', (_, data, message) => {
     expect(multipleChoiceError(data)).toBe(message)
   })
@@ -111,13 +121,14 @@ describe('agreement with the app', () => {
         const index = correctIndex(row, lang)
         return index < 0 || (shown[lang] && row.options[lang]?.[index] !== shown[lang])
       })
-      // The list each learner sees, chosen as `quiz-step.tsx` in mobile does.
+      // The list each learner sees must hold the right option, so it is never empty.
+      // Chosen as `quiz-step.tsx` in mobile does.
       const noRightOption = (['en', 'fr'] as const).some((lang) => {
         const { kbp } = row.options
         const own = row.options[lang] ?? row.options.en
         const useKbp = !own?.length && kbp?.length
         const list = (useKbp ? kbp : own) ?? []
-        return list.length > 0 && !list[correctIndex(row, useKbp ? 'kbp' : lang)]
+        return !list[correctIndex(row, useKbp ? 'kbp' : lang)]
       })
       return wrongAnswer || noRightOption
     })
