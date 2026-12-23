@@ -45,6 +45,9 @@ export function MarkdownInput(props: InputProps) {
             type === 'rehype'
               ? plugins.filter((p) => !(Array.isArray(p) && (p[1] as { properties?: string })?.properties === 'attr'))
               : plugins,
+          // The package passes every address through, so a `javascript:` link would rely on React alone.
+          // Only these starts are kept. `#` is for the heading and footnote links of the preview.
+          urlTransform: (url) => (/^(https?:|mailto:|#)/i.test(url) ? url : undefined),
         }}
       />
       {props.helperText && <p className="text-muted-foreground text-sm">{props.helperText}</p>}

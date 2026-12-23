@@ -84,6 +84,36 @@ describe('MarkdownInput', () => {
     expect(preview.textContent).toContain('<!--rehype:style=color:red-->')
   })
 
+  it.each([
+    'javascript:window.__x=1',
+    'JaVaScRiPt:window.__x=1',
+    '&#106;avascript:window.__x=1',
+    'data:text/html,<b>x</b>',
+  ])('drops the address of a link to %s and keeps its text', async (address) => {
+    const { preview } = await renderInput(`**keɖe** [lien](${address})`)
+    const link = preview.querySelector('a')
+
+    expect(link?.textContent).toBe('lien')
+    expect(link?.hasAttribute('href')).toBe(false)
+  })
+
+  it('drops the address of a javascript: image', async () => {
+    const { preview } = await renderInput('**keɖe** ![image](javascript:window.__x=1)')
+    const image = preview.querySelector('img')
+
+    expect(image?.getAttribute('alt')).toBe('image')
+    expect(image?.hasAttribute('src')).toBe(false)
+  })
+
+  it.each(['https://example.test/a', 'HTTP://example.test/a', 'mailto:a@example.test', '#titre'])(
+    'keeps the address of a link to %s',
+    async (address) => {
+      const { preview } = await renderInput(`**keɖe** [lien](${address})`)
+
+      expect(preview.querySelector('a')?.getAttribute('href')).toBe(address)
+    }
+  )
+
   it.each([false, true])('leaves Tab to the browser (shift: %s)', async (shiftKey) => {
     const { textarea } = await renderInput('**keɖe**')
     const event = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey, bubbles: true, cancelable: true })
