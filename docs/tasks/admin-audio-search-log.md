@@ -13,3 +13,4 @@ Spec: `docs/specs/SPEC-admin-audio-search.md`
 - 2026-12-23, review of the follow-up `333b8ca`: SHIP in the first round, by the Claude `reviewer` agent. One P2 and two P3 more in the review notes, no code change.
 - 2026-12-23, second follow-up (owner's yes): the Kabiyè text is left out only when the key has fewer than two letters, with or without a digit. `keɖe 2` finds a recording with the text `kéɖè` again. The new test fails on the old code. 158 unit tests, types and build pass.
 - 2026-12-23, an unstable test, not from this branch: "resets an approved draft when a refetch shows a replaced file" in `audio-review-ui.test.tsx` failed once while the types and the build ran at the same time, then passed four times alone. It reads a message that goes away when the page returns to the list.
+- 2026-12-23, review of `5b98aa9`: SHIP in the first round, by the Claude `reviewer` agent. No code change after it.
