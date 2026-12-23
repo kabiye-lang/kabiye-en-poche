@@ -49,7 +49,7 @@ Tested on the local API on 23 Dec 2026 with a recording named `KBR2 kéɖè, tes
 ## Edge cases
 
 - A pending recording without a Kabiyè text has no key. Its name and tags still match.
-- A name with tones in NFD, typed in NFC: the key part finds it when the recording has a text.
+- A name with tones in NFD, typed in NFC: the key part finds it when the recording has a text, unless the term has a digit or only one letter.
 - `*` in a term works as a wildcard in PostgREST. Harmless.
 - The filters of the list stay in the address and in the browser's store. An old stored filter `{ name: … }` has no field on the page any more. "Clear filters" is offered only when no row matches, so `getList` for `audios` drops the key (seen in Chromium, 23 Dec 2026).
 
