@@ -30,7 +30,7 @@ The database keeps its rule. Nothing deletes a lesson's content in one go.
 - Installed apps read lessons from the server. A learner who has the lesson open keeps the old copy until the next load. A learner in the middle of the lesson starts it again after the delete, because the app drops a half-done lesson when its steps changed (`fingerprintLesson`, `mobile/src/utils/lesson-session.ts`). The app does that on purpose, and an edit of an activity does the same today. Lessons already done stay done.
 - Another editor has the deleted section open: their save says "deleted by someone else" (`admin-edit-conflicts`).
 - Unsaved text on the page and then Delete: the question of `admin-unsaved-work` does not come a second time after the delete.
-- Two clicks on Confirm: React-admin disables the button while the request runs.
+- Two clicks on Confirm: React-admin disables the button while the request runs. It does so one render after the click, so two clicks within about 30 ms send two requests. The row is deleted once, and the second answer shows an error. A normal double click sends one request. Every confirmed delete in the admin does this, so nothing changes here.
 
 ## Who can read or change what
 
