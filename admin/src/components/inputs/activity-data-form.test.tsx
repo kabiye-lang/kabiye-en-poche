@@ -11,9 +11,12 @@ import polyglotI18nProvider from 'ra-i18n-polyglot'
 import englishMessages from 'ra-language-english'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { correctIndex } from '../../../../mobile/src/utils/activity-answer'
+
 // The form imports the Supabase client, which needs environment variables.
 vi.mock('@/supabase', () => ({ supabase: {} }))
 
+const { LessonActivityCreate } = await import('@/resources/lesson-activities/lesson-activity-create')
 const { LessonActivityEdit } = await import('@/resources/lesson-activities/lesson-activity-edit')
 const { LessonEdit } = await import('@/resources/lessons/lesson-edit')
 
@@ -43,7 +46,7 @@ async function renderAdmin(path: string, dataProvider: object) {
           store={memoryStore()}
           i18nProvider={polyglotI18nProvider(() => englishMessages, 'en')}
         >
-          <Resource name="lesson_activities" edit={LessonActivityEdit} />
+          <Resource name="lesson_activities" create={LessonActivityCreate} edit={LessonActivityEdit} />
           <Resource name="lessons" edit={LessonEdit} />
         </Admin>
       </MemoryRouter>
@@ -79,9 +82,24 @@ const lesson = { id: 'l1', title_en: 'Lesson', title_fr: 'Leçon', unit_id: 'u1'
 const answerInput = (language: string) =>
   byText('label', `Correct answer (${language})`)?.parentElement?.querySelector('input') as HTMLInputElement
 
+async function choose(source: string, choice: string) {
+  const select = document.querySelector(`input[name="${source}"]`)?.parentElement?.querySelector('[role="combobox"]')
+  await act(async () => select?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })))
+  await click(await waitFor(() => byText('[role="option"]', choice), `the choice ${choice}`))
+}
+
+const optionList = (language: string) =>
+  byText('label', `Options (${language})`)?.parentElement?.parentElement as HTMLElement
+
+async function addOption(language: string, value: string) {
+  await click(byText('button', '+ Add', optionList(language)) as HTMLElement)
+  const inputs = optionList(language).querySelectorAll('input')
+  await type(inputs[inputs.length - 1], value)
+}
+
 describe('multiple-choice edit form', () => {
-  async function openActivity(data: object) {
-    const row = { id: 'm1', lesson_id: 'l1', activity_type: 'multiple_choice', position: 1, data }
+  async function openActivity(data: object, activity_type = 'multiple_choice') {
+    const row = { id: 'm1', lesson_id: 'l1', activity_type, position: 1, data }
     const update = vi.fn(async (_resource: string, params: { data: RaRecord }) => ({
       data: { ...row, ...params.data },
     }))
@@ -92,7 +110,7 @@ describe('multiple-choice edit form', () => {
       getManyReference: async () => ({ data: [], total: 0 }),
       update,
     })
-    await waitFor(() => answerInput('EN'), 'the edit form')
+    await waitFor(() => byText('button', 'Save'), 'the edit form')
     return update
   }
 
@@ -133,6 +151,46 @@ describe('multiple-choice edit form', () => {
       'the refusal or the update call'
     )
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('saves the answer the editor sees when a listen-and-choose activity becomes multiple choice', async () => {
+    const data = { audio_url: 'a.mp3', options: ['keɖe', 'kabɩyɛ'], correct_answer: 'kabɩyɛ' }
+    const update = await openActivity(data, 'listen_choose')
+    await choose('activity_type', 'Multiple Choice')
+    await addOption('Kabiyè', 'keɖe')
+    await addOption('Kabiyè', 'kabɩyɛ')
+    expect(answerInput('Kabiyè').value).toBe('kabɩyɛ')
+
+    const saved = await save(update)
+    // The learner's app must mark that same option as the right one.
+    expect(saved.data.options.kbp[correctIndex(saved.data, 'kbp')]).toBe('kabɩyɛ')
+  })
+})
+
+describe('multiple-choice create form', () => {
+  it('creates an activity from an empty form', async () => {
+    const create = vi.fn(async (_resource: string, params: { data: object }) => ({
+      data: { id: 'm2', ...params.data },
+    }))
+    await renderAdmin('/lesson_activities/create', {
+      getOne: async () => ({ data: lesson }),
+      getMany: async () => ({ data: [lesson] }),
+      getList: async () => ({ data: [lesson], total: 1 }),
+      getManyReference: async () => ({ data: [], total: 0 }),
+      create,
+    })
+    await waitFor(() => document.querySelector('input[name="lesson_id"]'), 'the create form')
+    await choose('lesson_id', 'Lesson')
+    await choose('activity_type', 'Multiple Choice')
+    await type(answerInput('Kabiyè'), 'kabɩyɛ')
+    await addOption('Kabiyè', 'keɖe')
+    await addOption('Kabiyè', 'kabɩyɛ')
+    await click(byText('button', 'Save') as HTMLElement)
+    await waitFor(() => create.mock.calls.length > 0, 'the create call')
+    expect(create.mock.calls[0][1].data).toMatchObject({
+      activity_type: 'multiple_choice',
+      data: { options: { kbp: ['keɖe', 'kabɩyɛ'] }, correct_answer: { kbp: 'kabɩyɛ' } },
+    })
   })
 })
 

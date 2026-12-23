@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { correctIndex } from '../../../mobile/src/utils/activity-answer'
 import { answersByLanguage, multipleChoiceError } from './multiple-choice'
 
 const kbp = ['keɖe', 'kabɩyɛ']
@@ -65,5 +66,36 @@ describe('answersByLanguage', () => {
 
   it.each([[undefined], [null], [['keɖe']], [3], [true]])('gives nothing for %j', (correct_answer) => {
     expect(answersByLanguage({ options: { kbp }, correct_answer })).toEqual({})
+  })
+})
+
+describe('agreement with the app', () => {
+  // Every mix of short lists that share words, so a word can sit at different positions.
+  const lists = [undefined, [], ['keɖe'], ['keɖe', 'kabɩyɛ'], ['kabɩyɛ', 'keɖe'], ['one', 'keɖe', 'kabɩyɛ']]
+  const words = ['keɖe', 'kabɩyɛ', 'one']
+  const answers = [...words, ...words.flatMap((en) => ['', ...words].map((fr) => ({ en, fr })))]
+  const rows = lists.flatMap((first) =>
+    lists.flatMap((second) =>
+      lists.flatMap((third) =>
+        answers.flatMap((correct_answer) => [
+          { options: { en: first, fr: second, kbp: third }, correct_answer },
+          { options: { kbp: first, fr: second, en: third }, correct_answer },
+        ])
+      )
+    )
+  )
+
+  it('accepts a row only if the app finds its answer, and shows the option the app marks right', () => {
+    const accepted = rows.filter((row) => !multipleChoiceError(row))
+    expect(accepted.length).toBeGreaterThan(0)
+
+    const disagreements = accepted.filter((row) => {
+      const shown = answersByLanguage(row)
+      return (['en', 'fr', 'kbp'] as const).some((lang) => {
+        const index = correctIndex(row, lang)
+        return index < 0 || (shown[lang] && row.options[lang]?.[index] !== shown[lang])
+      })
+    })
+    expect(disagreements).toEqual([])
   })
 })
