@@ -12,3 +12,4 @@ Spec: `docs/specs/SPEC-admin-audio-extension.md`. The owner answered yes to ques
 - Not checked: the real file window, a real microphone, Safari itself, an iPhone, the hosted project.
 - 2026-12-23, 22:34, diff review by OpenCode `gpt-6-luna` (Codex at its limit until 27 Dec, 07:15): NEEDS WORK, one P1, no finding in the code. It says that "Done means" 5 is not met, because a plain trial merge has a conflict. No fix round used: the change of the criterion is the owner's decision.
 - 2026-12-23, trial merge again, with section 9 finished (`5c83b39`): a plain merge has the same two conflicts. With `-Xignore-space-change` and the two `accept` lines indented, 175 admin tests, `check-types` and `build` pass.
+- 2026-12-23, the owner changed "Done means" 5: a trial merge with `-Xignore-space-change`, with the `accept` value and the wrapper of section 3 in both files, and the admin tests passing. The trial merge above meets it.
