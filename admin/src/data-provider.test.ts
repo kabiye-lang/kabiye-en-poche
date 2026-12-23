@@ -735,4 +735,40 @@ describe('a content edit never replaces a change made since the page was opened'
     await expect(save()).rejects.toThrow(/deleted by someone else/)
     expect(baseUpdate).not.toHaveBeenCalled()
   })
+
+  // What the comparison ignores (absent keys, empty objects, key order) must never grow to cover these.
+  it.each([
+    ['a cleared note', { note: { en: 'n' } }, { note: { en: null } }],
+    ['an emptied string', { gloss: 'eau' }, { gloss: '' }],
+    ['a null that becomes an empty string', { gloss: null }, { gloss: '' }],
+    ['a true/false answer', { answer: true }, { answer: false }],
+    ['the word order', { words: ['lɩm', 'keɖe'] }, { words: ['keɖe', 'lɩm'] }],
+    ['the last option removed', { options: { en: ['a'] } }, { options: { en: [] } }],
+    ['an empty item added', { pairs: [{ en: 'a' }] }, { pairs: [{ en: 'a' }, {}] }],
+  ])('sends %s inside a JSON column, and reports it as a conflict when someone else did it', async (_label, a, b) => {
+    const previousData = { id: 'quiz', data: a }
+    const saveData = (data: Row) =>
+      dataProvider.update('lesson_activities', { id: 'quiz', data: { id: 'quiz', data }, previousData })
+    db.tables.lesson_activities = [previousData]
+    await saveData(b)
+    expect(baseUpdate.mock.lastCall?.[1].data).toEqual({ data: b })
+
+    baseUpdate.mockClear()
+    db.tables.lesson_activities = [{ id: 'quiz', data: b }]
+    await expect(saveData({ mine: 1 })).rejects.toThrow(/^Not saved: someone else changed data while/)
+    expect(baseUpdate).not.toHaveBeenCalled()
+  })
+
+  it('does not report an edited letter id as saved', async () => {
+    const letter = { id: 'ɖ', type: 'consonant' }
+    db.tables.alphabet_letters = [letter]
+    // The base provider answers an empty change with success and sends nothing. It fails when it is given the new id.
+    const outcome = await dataProvider
+      .update('alphabet_letters', { id: 'ɖ', data: { ...letter, id: 'Ɖ' }, previousData: letter })
+      .then(
+        () => baseUpdate.mock.lastCall?.[1].data,
+        () => 'refused'
+      )
+    expect(outcome).not.toEqual({})
+  })
 })
