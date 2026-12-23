@@ -27,9 +27,15 @@ previewOptions={{
 
 Tested in Chromium on a copy with the three changes: headings, bold, links, lists, tables, code and line breaks look the same. The two scripts do not run, and the `rehype:` comment shows as text. Tab goes to the preview, Shift+Tab to the toolbar.
 
+Added on 23 Dec 2026, after the check in Chromium. The `nohighlight` build has no coloured copy of the text behind the input, and two things depended on it:
+
+4. The wrapper gets `w-full`. Without it the editor shrinks to 480 px on every form.
+5. The input and the preview scroll together again. The package listens on the area around the input, and now the textarea itself scrolls. The wrapper syncs the two panes with a scroll handler. Only the pane under the pointer leads, as in the package.
+
 ## What is lost
 
 - Code colouring in the preview. Lessons hold no code.
+- Markdown colouring in the input. The text there is now plain.
 - Tab to indent a list. Spaces do the same.
 - HTML in the preview. No section, CMS page or alphabet letter of the local copy holds any.
 
@@ -48,4 +54,5 @@ No table, column, policy, view or function changes. No stored text is rewritten.
 1. Regression test, failing on today's code, in a new `admin/src/components/inputs/markdown-input.test.tsx` (jsdom, helpers as in `audio-review-ui.test.tsx`): render `MarkdownInput` in a form with the text `**keɖe** <svg><script>window.__svg=1</script></svg> <iframe srcdoc="<script>parent.__frame=1</script>"></iframe>`. The preview holds a `<strong>`, no `script`, no `iframe`, and shows `<iframe` as text. A `<!--rehype:style=color:red-->` comment adds no `style` attribute.
 2. In the same file, for R5: a dispatched Tab keydown in the textarea is not `defaultPrevented`, and the text does not change. jsdom does not move the focus, so point 3 is the real check.
 3. By hand in Chromium: with that text on the section edit page, `window.__svg` and `window.__frame` stay undefined. On `origin/develop` both are 1. Tab goes from the first field of the section form to Save, and Shift+Tab goes back.
-4. `pnpm --filter admin test`, `check-types` and `build` pass.
+4. In Chromium, at 1280 px, the editor is as wide as the other fields. With a long text, the wheel over one pane scrolls the other one too, in both directions.
+5. `pnpm --filter admin test`, `check-types` and `build` pass.
