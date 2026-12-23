@@ -5,6 +5,7 @@ import { localProgressStorage } from '../local-storage'
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
   setItem: jest.fn(),
+  multiRemove: jest.fn(),
 }))
 
 const KEY = 'user_progress'
@@ -99,6 +100,19 @@ describe('removeLessonProgress', () => {
     await localProgressStorage.removeLessonProgress('a')
     expect(store[COPY_KEY]).toBe(oneBadEntry)
     expect(storedIds()).toEqual(['c'])
+  })
+})
+
+describe('clearAll', () => {
+  it('removes the damaged copy with the progress', async () => {
+    store = { [KEY]: three, [COPY_KEY]: 'damaged {', other: 'kept' }
+    ;(AsyncStorage.multiRemove as jest.Mock).mockImplementation((keys: string[]) => {
+      keys.forEach((key) => delete store[key])
+      return Promise.resolve()
+    })
+
+    await localProgressStorage.clearAll()
+    expect(store).toEqual({ other: 'kept' })
   })
 })
 
