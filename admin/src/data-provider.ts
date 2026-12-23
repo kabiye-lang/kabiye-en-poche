@@ -16,6 +16,7 @@ import {
   reviewedSnapshot,
   sameLookup,
 } from '@/lib/audio-review'
+import { audioSearchFilter } from '@/lib/audio-search'
 import { deleteTake, publishAudio, PublishError, unpublishAudio } from '@/lib/audio-upload'
 import { readFailure } from '@/lib/read-failure'
 
@@ -29,6 +30,15 @@ const baseDataProvider = supabaseDataProvider({
 
 export const dataProvider: DataProvider = {
   ...baseDataProvider,
+  getList: async (resource, params) => {
+    if (resource !== 'audios') return baseDataProvider.getList(resource, params)
+    // `name` was the old search. A browser can still hold it, and no field shows it any more.
+    const { q, name: _name, ...filter } = params.filter ?? {}
+    const search = audioSearchFilter(q ?? '')
+    // With no operator after the `@`, ra-data-postgrest sends the value as it is: `or=(…)`.
+    if (search) filter['or@'] = `(${search})`
+    return baseDataProvider.getList(resource, { ...params, filter })
+  },
   create: async (resource, params) => {
     if (resource !== 'audios') return baseDataProvider.create(resource, params)
     const [data] = await auditedAudioWrites([{ status: 'pending' }], params.data)

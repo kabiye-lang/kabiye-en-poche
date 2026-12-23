@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { useUnsavedWork } from '@/hooks/use-unsaved-work'
+import { audioSearchFilter } from '@/lib/audio-search'
 import { trimSilence } from '@/lib/audio-trim'
 import { assertAudioSize, getAudioPublicUrl, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 import { supabase } from '@/supabase'
@@ -25,6 +26,9 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   const [audios, setAudios] = useState<AudioRecord[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  // Counts the clicks on Search, each of which runs the same search again.
+  const [attempt, setAttempt] = useState(0)
   const [recording, setRecording] = useState(false)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -38,35 +42,35 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   // A closed picker keeps its recording, so this runs before the `open` test below.
   useUnsavedWork(recording || recordedBlob !== null)
 
-  const fetchAudios = useCallback(async () => {
-    setLoading(true)
-    let query = supabase
-      .from('audios')
-      .select('id, storage_path, name, description, tags')
-      // Lesson editors may only pick reviewed native recordings, never TTS or unreviewed files.
-      .filter('status', 'eq', 'approved')
-      .filter('source', 'eq', 'native')
-      .order('created_at', { ascending: false })
-      .limit(50)
-    if (search.trim()) {
-      const term = search.trim()
-      query = query.or(`name.ilike.%${term}%,tags.cs.{"${term.replace(/"/g, '')}"}`)
-    }
-    const { data, error } = await query
-    if (error) {
-      console.error(error)
-      setAudios([])
-    } else {
-      setAudios(data || [])
-    }
-    setLoading(false)
-  }, [search])
-
   useEffect(() => {
-    if (open && tab === 'search') {
-      fetchAudios()
+    if (!open || tab !== 'search') return
+    let cancelled = false
+    setLoading(true)
+    const timer = setTimeout(async () => {
+      let query = supabase
+        .from('audios')
+        .select('id, storage_path, name, description, tags')
+        // Lesson editors may only pick reviewed native recordings, never TTS or unreviewed files.
+        .filter('status', 'eq', 'approved')
+        .filter('source', 'eq', 'native')
+        .order('created_at', { ascending: false })
+        .limit(50)
+      const filter = audioSearchFilter(search)
+      if (filter) query = query.or(filter)
+      const { data, error } = await query
+      if (cancelled) return
+      if (error) console.error(error)
+      setAudios(data ?? [])
+      setFailed(!!error)
+      setLoading(false)
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
     }
-  }, [open, tab, fetchAudios])
+  }, [open, tab, search, attempt])
+
+  const searchAgain = () => setAttempt((n) => n + 1)
 
   const startRecording = async () => {
     try {
@@ -174,13 +178,17 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
                 placeholder="Search by name..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && fetchAudios()}
+                onKeyDown={(e) => e.key === 'Enter' && searchAgain()}
               />
-              <button type="button" onClick={fetchAudios} className="text-primary text-sm hover:underline">
+              <button type="button" onClick={searchAgain} className="text-primary text-sm hover:underline">
                 Search
               </button>
               {loading ? (
                 <p className="text-muted-foreground text-sm">Loading...</p>
+              ) : failed ? (
+                <p role="alert" className="text-sm text-red-700">
+                  Could not search the recordings. Try again.
+                </p>
               ) : audios.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No approved native audios found</p>
               ) : (

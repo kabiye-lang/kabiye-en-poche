@@ -46,8 +46,8 @@ const AdminApp = () => (
     queryClient={queryClient}
     theme={myLightTheme}
   >
-    <Resource name="units" {...units} />
-    <Resource name="lessons" {...lessons} />
+    <Resource name="units" recordRepresentation="title_en" {...units} />
+    <Resource name="lessons" recordRepresentation="title_en" {...lessons} />
     <Resource name="lesson_contents" {...lessonContents} />
     <Resource name="lesson_activities" {...lessonActivities} />
     <Resource name="alphabet_letters" {...alphabetLetters} />

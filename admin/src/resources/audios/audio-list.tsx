@@ -13,6 +13,7 @@ import {
   SelectInput,
   ShowButton,
   TextField,
+  TextInput,
   TopToolbar,
   useListContext,
   useNotify,
@@ -21,7 +22,6 @@ import {
 } from 'react-admin'
 
 import { ApproveButton, AudioSourceField, AudioStatusField, RejectButton, STATUS_CHOICES } from './audio-review-actions'
-import { AudioSearchFilter } from './audio-search-filter'
 import { ReviewedSelection, useReviewedSelection } from './reviewed-selection'
 
 const deleteConfirmTitle = 'Delete this audio?'
@@ -36,8 +36,8 @@ const AudioListActions = () => (
 
 // No default value: filtering on status before the review migration would fail the list query.
 const audioFilters = [
-  <AudioSearchFilter key="search" />,
-  <SelectInput key="status" source="status" label="Status" choices={STATUS_CHOICES} />,
+  <TextInput key="q" source="q" label="Search by name, Kabiyè text or tag" resettable alwaysOn />,
+  <SelectInput key="status" source="status" label="Status" choices={STATUS_CHOICES} alwaysOn />,
 ]
 
 /**

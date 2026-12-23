@@ -1,4 +1,5 @@
 import {
+  AutocompleteInput,
   CreateButton,
   Datagrid,
   ExportButton,
@@ -6,7 +7,6 @@ import {
   NumberField,
   ReferenceField,
   ReferenceInput,
-  SelectInput,
   TextField,
   TopToolbar,
 } from 'react-admin'
@@ -19,8 +19,18 @@ const LessonContentListActions = () => (
 )
 
 const lessonContentFilters = [
-  <ReferenceInput key="lesson_id" source="lesson_id" reference="lessons">
-    <SelectInput optionText="title_en" label="Lesson" />
+  <ReferenceInput
+    key="lesson_id"
+    source="lesson_id"
+    reference="lessons"
+    sort={{ field: 'title_en', order: 'ASC' }}
+    alwaysOn
+  >
+    <AutocompleteInput
+      optionText="title_en"
+      label="Lesson"
+      filterToQuery={(text: string) => ({ 'title_en@ilike': text })}
+    />
   </ReferenceInput>,
 ]
 
