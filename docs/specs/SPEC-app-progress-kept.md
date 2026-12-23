@@ -40,13 +40,13 @@ The copy has no screen. It keeps the data for a later repair.
 
 - `saveLessonProgress` and `removeLessonProgress` use `readListForWrite(PROGRESS_KEY, isLocalProgress)`. An entry is valid when it is an object with a text `lessonId` and a text `completedAt`. A wrong optional `score` does not make it invalid: a finished lesson is worth more than its score.
 - `clearAll` also removes the damaged copy. The learner asked to erase everything.
-- `getAll` gets one change: it returns `[]` when the parsed value is not a list. Today it returns the value itself, and `.find` or `.map` then throws. It still returns `[]` after a failed read. It only serves to show the progress, so nothing is lost by that.
+- `getAll` gets two changes. It returns `[]` when the parsed value is not a list. Today it returns the value itself, and `.find` or `.map` then throws. It also skips the entries that do not pass `isLocalProgress`: one `null` in the list makes `p.lessonId` throw, and Learn then shows "We could not load your path". It still returns `[]` after a failed read. It only serves to show the progress, so nothing is lost by that.
 - `getLessonProgress` and `getCompletedLessonIds` do not change.
 
 ### `mobile/src/hooks/use-my-words.ts`
 
 - `addMet` and `markWritten` use `readListForWrite(MY_WORDS_KEY, isMyWord)` inside the queue. An entry is valid when it is an object with a text `headword`, a text `firstSeen` and a `writtenCount` that is a whole number, 0 or more. A wrong optional `lexemeId` does not make it invalid.
-- `read` stays for display. Its comment says that losing the list costs only a count. Correct the comment: the words are the learner's own list.
+- `read` stays for display. It skips the entries that do not pass `isMyWord`: one `null` in the list crashes every screen that calls `useMyWords`, so the app does not open and the learner never reaches the save that repairs the list. The writes do not use `read`: `readListForWrite` still sees the entries that are not valid and copies the raw text. The comment of `read` says that losing the list costs only a count. Correct the comment: the words are the learner's own list.
 - The queue already goes on after a mutation that throws.
 
 ### Callers
@@ -80,7 +80,7 @@ This is a JavaScript change with no native part. It reaches learners only with a
    - in a new `mobile/src/utils/__tests__/local-storage.test.ts`: with 3 lessons stored and `getItem` rejecting, `saveLessonProgress` rejects and `setItem` is never called. With one rejection and then a success, the list holds 4 lessons.
    - in the same file: with a damaged text, the raw text goes to `user_progress_damaged` before the new list is written. With one bad entry among 3, the 2 good ones stay. A second, different damaged text is added after the first copy, and the first copy is still there. The same text is not added twice. When the copy cannot be written, the original is not touched.
    - in the same file, for `removeLessonProgress`: with `getItem` rejecting, it rejects and `setItem` is never called. With one bad entry among 3, the raw text is copied, the asked lesson is removed and the other good one stays.
-   - in the same file, for `getAll`: a stored `{}` gives `[]`.
+   - in the same file, for `getAll`: a stored `{}` gives `[]`. A `null` entry is skipped and the good one beside it stays.
    - in `use-my-words.test.ts`: with words stored and `getItem` rejecting, `addMet` and `markWritten` reject and `setItem` is never called. The next `addMet`, with a working storage, keeps all the earlier words.
    - for the finish button, in `mobile/src/screens/__tests__/lesson-path.test.tsx`, which already renders the screen with a mock of `useMyWords`: `addMet` fails at the end of the walk, the tap on the finish button saves the words and then the lesson. When it fails again, the message shows and the lesson is not recorded.
 2. By hand on a simulator with a development build: put a damaged text in `user_progress`, finish a lesson, and check that the lesson is recorded and that the copy exists. Then "Reset progress" removes both.

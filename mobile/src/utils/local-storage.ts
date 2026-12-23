@@ -18,12 +18,13 @@ function isLocalProgress(item: unknown): item is LocalProgress {
 }
 
 export const localProgressStorage = {
-  // Get all progress, to show it. Never write this list back: a failed read gives [].
+  // Get all progress, to show it. Never write this list back: a failed read gives [], and
+  // entries that are not valid are skipped, or one `null` would stop the path from loading.
   async getAll(): Promise<LocalProgress[]> {
     try {
       const data = await AsyncStorage.getItem(PROGRESS_KEY)
       const parsed = data ? JSON.parse(data) : []
-      return Array.isArray(parsed) ? parsed : []
+      return Array.isArray(parsed) ? parsed.filter(isLocalProgress) : []
     } catch (error) {
       console.error('Error getting progress from storage:', error)
       return []

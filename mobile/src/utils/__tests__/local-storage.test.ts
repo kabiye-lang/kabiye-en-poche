@@ -121,4 +121,9 @@ describe('getAll', () => {
     store[KEY] = '{}'
     expect(await localProgressStorage.getAll()).toEqual([])
   })
+
+  it('skips a null entry and gives the good one beside it', async () => {
+    store[KEY] = JSON.stringify([null, done('b')])
+    expect(await localProgressStorage.getAll()).toEqual([done('b')])
+  })
 })

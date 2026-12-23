@@ -95,12 +95,16 @@ function isMyWord(item: unknown): item is MyWord {
   )
 }
 
-/** The saved words, to show them. Never write this list back: see `readListForWrite`. */
+/**
+ * The saved words, to show them. Never write this list back: see `readListForWrite`.
+ * Skips entries that are not valid: one `null` crashed every screen that shows the words,
+ * so the learner never reached the save that repairs the list.
+ */
 async function read(): Promise<MyWord[]> {
   try {
     const raw = await AsyncStorage.getItem(MY_WORDS_KEY)
     const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed.filter(isMyWord) : []
   } catch {
     // Shown as empty, and nothing is lost by that. The words are the learner's own list
     // and the only copy, so a mutation reads them with `readListForWrite` instead.
