@@ -1,3 +1,5 @@
+import { HttpError } from 'react-admin'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, unknown>
@@ -24,6 +26,8 @@ const db = vi.hoisted(() => ({
   calls: [] as string[],
   // The calls that fail, by their text in `calls`, with the error they give.
   failCalls: {} as Record<string, { message: string; statusCode?: string }>,
+  // What the base provider throws on every row delete.
+  deleteError: null as Error | null,
 }))
 
 vi.mock('@/supabase', () => {
@@ -56,7 +60,7 @@ vi.mock('@/supabase', () => {
       if (failRead?.table === table && failRead.skip-- <= 0) {
         return { data: null, error: { message: 'JWT expired' }, status: failRead.status }
       }
-      return { data: matching().slice(0, count), error: null, status: 200 }
+      return { data: matching().slice(0, count), count: matching().length, error: null, status: 200 }
     }
     const builder = {
       select: () => builder,
@@ -105,6 +109,7 @@ vi.mock('ra-supabase', () => ({
     delete: async (resource: string, params: { id: string }) => {
       const call = `delete ${params.id}`
       db.calls.push(call)
+      if (db.deleteError) throw db.deleteError
       if (db.failCalls[call]) throw new Error(db.failCalls[call].message)
       db.tables[resource] = db.tables[resource].filter((row) => row.id !== params.id)
       return { data: { id: params.id } }
@@ -152,6 +157,7 @@ beforeEach(() => {
   db.applyWrites = false
   db.calls = []
   db.failCalls = {}
+  db.deleteError = null
   db.tables = {
     dictionary_entries: [entry('keɖe', 1), entry('keɖe', 2), entry('caɣʋ', null)],
     audios: [
@@ -770,5 +776,43 @@ describe('a content edit never replaces a change made since the page was opened'
       dataProvider.update('alphabet_letters', { id: 'ɖ', data, previousData: letter })
     ).rejects.toThrow('The ID cannot be changed. Nothing was saved.')
     expect(baseUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('the delete of a lesson that the database refuses', () => {
+  const refusal = (code: string) =>
+    new HttpError('update or delete on table "lessons" violates foreign key constraint', 409, { code })
+  const deleteLesson = () => dataProvider.delete('lessons', { id: 'l1' })
+
+  beforeEach(() => {
+    db.deleteError = refusal('23503')
+    db.tables.lesson_contents = [
+      { id: 's1', lesson_id: 'l1' },
+      { id: 's2', lesson_id: 'other' },
+    ]
+    db.tables.lesson_activities = [
+      { id: 'a1', lesson_id: 'l1' },
+      { id: 'a2', lesson_id: 'l1' },
+    ]
+  })
+
+  it('says how many sections and activities the lesson still has', async () => {
+    await expect(deleteLesson()).rejects.toMatchObject({
+      message: 'This lesson still has 1 section and 2 activities. Delete them first.',
+      status: 409,
+    })
+  })
+
+  it('says that other content uses the lesson when a count fails', async () => {
+    db.failRead = { table: 'lesson_activities', status: 500, skip: 0 }
+    await expect(deleteLesson()).rejects.toMatchObject({
+      message: 'This lesson is still used by other content. Delete that first.',
+      status: 409,
+    })
+  })
+
+  it('passes an error with another code through unchanged', async () => {
+    db.deleteError = refusal('42501')
+    await expect(deleteLesson()).rejects.toBe(db.deleteError)
   })
 })
