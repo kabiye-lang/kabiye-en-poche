@@ -217,3 +217,12 @@ describe('audio list bulk approve', () => {
     expect(Object.keys(params.meta.reviewed).sort()).toEqual(['p1', 'p2'])
   })
 })
+
+describe('audio list filters', () => {
+  it('shows the search field and the status field without a click', async () => {
+    await renderAdmin('/audios', { getList: async () => ({ data: [audio({ id: 'f1' })], total: 1 }) })
+    await waitFor(() => byText('tbody td', 'audio f1'), 'the list')
+    expect(document.querySelector('input[name="q"]')).not.toBeNull()
+    expect(document.querySelector('input[name="status"]')).not.toBeNull()
+  })
+})

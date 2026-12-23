@@ -99,8 +99,11 @@ const baseUpdate = vi.hoisted(() =>
   vi.fn(async (_resource: string, params: { id: unknown; data: Row }) => ({ data: { ...params.data, id: params.id } }))
 )
 
+const baseGetList = vi.hoisted(() => vi.fn(async (_resource: string, _params: object) => ({ data: [], total: 0 })))
+
 vi.mock('ra-supabase', () => ({
   supabaseDataProvider: () => ({
+    getList: baseGetList,
     update: baseUpdate,
     create: async (_resource: string, params: { data: Row }) => {
       db.written.push({ id: 'new', data: params.data })
@@ -823,5 +826,17 @@ describe('the delete of a lesson that the database refuses', () => {
   it('passes an error with another code through unchanged', async () => {
     db.deleteError = refusal('42501')
     await expect(deleteLesson()).rejects.toBe(db.deleteError)
+  })
+})
+
+describe('the search of the Audios list', () => {
+  it('sends the search text as an `or` filter beside the other filters, and no `q`', async () => {
+    await dataProvider.getList('audios', { filter: { q: 'kéɖè', status: 'pending' } })
+    expect(baseGetList).toHaveBeenCalledWith('audios', {
+      filter: {
+        status: 'pending',
+        'or@': String.raw`(name.ilike."%kéɖè%",kbp_key.ilike."%keɖe%",tags.cs."{\"kéɖè\"}")`,
+      },
+    })
   })
 })
