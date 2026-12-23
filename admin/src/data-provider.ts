@@ -156,7 +156,14 @@ async function updateContent(resource: string, params: UpdateParams): Promise<Up
     )
   )
   const changed = Object.keys(data)
-  if (!changed.length) return baseDataProvider.update(resource, { ...params, data })
+  if (!changed.length) {
+    // The base provider answers an empty change with success, which would report the new id as saved.
+    const newId = params.data.id
+    if (newId !== undefined && String(newId) !== String(id)) {
+      throw new Error('The ID cannot be changed. Nothing was saved.')
+    }
+    return baseDataProvider.update(resource, { ...params, data })
+  }
   const [stored] = await storedRows(resource, [id])
   if (!stored) {
     throw new Error('This page was deleted by someone else. Nothing was saved. Copy your text before you leave.')
