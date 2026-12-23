@@ -13,7 +13,8 @@ The row is 802 px wide in a fixed bar. At 375 px "CMS Pages" and all after it, "
 - The button opens a panel under the bar with the seven links, one per line, 44 px high, and `UserNav`. The panel scrolls when it is taller than the screen.
 - The panel closes on a click on a link, on Escape (the focus goes back to the button), and on a second click.
 - No new dependency. `navItems` stays the only list of links. Closed links are not in the page, so Tab does not meet them.
-- `UserNav` shows once at each width. Its "Log out" asks about unsaved work (`admin-unsaved-work`): do not write a second logout.
+- `UserNav` shows once at each width. One media query (`64rem`, the same as `lg:`) in the code chooses the bar or the button, because CSS alone would leave both in the page. The panel also closes on any other navigation, and when the window becomes 1024 px wide.
+- Its "Log out" asks about unsaved work (`admin-unsaved-work`): do not write a second logout.
 
 ### R2. Examples too narrow: `lesson-content-create.tsx:53`, `lesson-content-edit.tsx:62`
 
@@ -21,15 +22,15 @@ The row is 802 px wide in a fixed bar. At 375 px "CMS Pages" and all after it, "
 
 - Move the shared `ArrayInput` to a new `admin/src/resources/lesson-contents/examples-input.tsx`, with the label and the default value as props, and use it on both pages.
 - Remove `inline`. Give the item a grid: `sx={{ '& .RaSimpleFormIterator-form': { display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' } }}`. The builder checks the class name in the installed version (5.15.7).
-- The audio field takes the full row (`gridColumn: '1 / -1'`).
+- The audio field takes the full row: `AudioUrlInput` accepts a `className`, here `col-span-full` (`grid-column: 1 / -1`). A wrapper around the field would take it out of the default values of a new example.
 
 ### R3. Focus cannot be seen: the theme in `admin/src/App.tsx:29`
 
 The black and white theme turns the ripple off, which is Material UI's only focus mark.
 
 - `components.MuiButtonBase.styleOverrides.root`: `'&.Mui-focusVisible': { outline: '2px solid #0a0a0a', outlineOffset: '2px' }`.
-- `MuiTab`: the same with `outlineOffset: '-2px'`, because the tab bar cuts what is outside.
-- `MuiTablePagination.styleOverrides.select`: the same outline on `:focus-visible`.
+- `MuiTab`: the same with `outlineOffset: '-2px'`, because the tab bar cuts what is outside. `MuiMenuItem`: the same, because an open menu cuts it at the left and the right.
+- `MuiTablePagination.styleOverrides.select`: the same outline on `:focus-visible`. React-admin does not show this control at 375 and 768 px.
 - It shows for the keyboard only, not on a mouse click.
 
 ### R6. List rows open by mouse only
@@ -64,3 +65,8 @@ The repo has no tests for layout, so three of the five are checked in a real bro
 2. By hand in Playwright's Chromium, with screenshots at 375, 768, 1024 and 1440 px: R1 (each link and "Log out" can be reached, and nothing scrolls sideways because of the header), R2 (no example field under 240 px), R3 (Save, Delete, tabs, row Edit and both buttons of the delete question show the outline when reached with Tab, and not after a mouse click).
 3. By hand in Chromium and WebKit: `kábɩ̀yɛ́` is right in a list, in a text field, in the Markdown field and in its preview. The caret in the Markdown field stands at the end of the text after 40 typed letters.
 4. `pnpm --filter admin test`, `check-types` and `build` pass.
+
+## Found during the build, not changed
+
+- Tab does not leave the Markdown field of the section pages: it types spaces, and Shift+Tab does the same. So Save cannot be reached with the keyboard from the fields above it. The editor has a `defaultTabEnable` option for this.
+- At 375 px some list tables are wider than the screen, and the new Edit column makes them 23 to 66 px wider.
