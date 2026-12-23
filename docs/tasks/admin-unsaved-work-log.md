@@ -9,3 +9,4 @@ Spec: `docs/specs/SPEC-admin-unsaved-work.md`
 - 2026-12-23, final code: 130 unit tests, build and types pass. Lint did not run: `typescript-eslint` does not support the installed TypeScript 7.
 - Open, by design: a section is saved while a recording waits in its closed picker. The question comes after the save, because the recording would be lost. On the create page, "no" then shows the form of a section that is already stored, and a second Save would store it twice.
 - Open, older than this work: the form check of the activity page refuses to save a `multiple_choice` activity whose `correct_answer` is a plain string ("The form is not valid"). Such rows exist in the curriculum data.
+- 2026-12-23, verify: not done. The `verifier` was started on `3abeb25` and stopped at once, because the session reached its usage limit. It left no result, no file and no test row. Next: stage 3b from the start, then the diff review.
