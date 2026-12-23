@@ -7,12 +7,12 @@ const quote = (value: string) => `"${value.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 const contains = (value: string) => quote(`%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
 
 /**
- * The key of a term, or null when it says too little to search the Kabiyè text with: the key
- * drops digits, so `a_12` would find every text with an `a`, and so would a single letter.
+ * The key of a term, or null when it has fewer than two letters: the key drops digits and
+ * punctuation, so `a_12` would find every text with an `a`.
  */
 function searchKey(text: string): string | null {
   const key = kbpKey(text)
-  return !/\p{N}/u.test(text) && (key.match(/\p{L}/gu) ?? []).length > 1 ? key : null
+  return (key.match(/\p{L}/gu) ?? []).length > 1 ? key : null
 }
 
 /**

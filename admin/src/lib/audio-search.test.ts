@@ -19,7 +19,14 @@ describe('audioSearchFilter', () => {
     expect(audioSearchFilter(term)).toBe(expected)
   })
 
-  it.each(['a_12', 'kéɖè 2', '(a)'])('leaves the Kabiyè text out for %s, whose key would match far too much', (term) => {
+  it.each(['a_12', '(a)'])('leaves the Kabiyè text out for %s, whose key would match far too much', (term) => {
     expect(audioSearchFilter(term)).not.toContain('kbp_key')
+  })
+
+  it.each([
+    ['kéɖè 2', 'keɖe'],
+    ['a_b 2', 'a b'],
+  ])('searches the Kabiyè text for %s, which has two letters or more beside the digit', (term, key) => {
+    expect(audioSearchFilter(term)).toContain(`kbp_key.ilike."%${key}%"`)
   })
 })

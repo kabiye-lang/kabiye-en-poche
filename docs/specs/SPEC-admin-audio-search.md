@@ -15,7 +15,7 @@ Repo: kabiye-en-poche. Closes B4, B5 and R7 (`K-B7.md` rows 6 and 7, `K-G4` 4 an
 `export function audioSearchFilter(term: string): string | null`, the text of a PostgREST `or` filter, or `null` for a blank term.
 
 - Three parts: `name.ilike`, `kbp_key.ilike` and `tags.cs`.
-- `name` and `tags` use the trimmed term in NFC. `kbp_key` uses `kbpKey(term)` from `lib/kbp-key.ts`. That column holds the same key, without tones. Leave the part out when the term contains a digit, or when its key has fewer than two letters. The key drops digits and punctuation, so `a_12` would match every text with an `a` (owner, 23 Dec 2026, after the build).
+- `name` and `tags` use the trimmed term in NFC. `kbp_key` uses `kbpKey(term)` from `lib/kbp-key.ts`. That column holds the same key, without tones. Leave the part out when the key has fewer than two letters. The key drops digits and punctuation, so `a_12` would match every text with an `a` (owner, 23 Dec 2026, after the build).
 - In the two `ilike` parts, put `\` before `\`, `%` and `_`, then add `%` at both ends.
 - Quote each value for PostgREST: `"` at both ends, with `\` before each `\` and `"`. The tag goes in `{"…"}` with the same escape, and the whole is quoted again.
 
@@ -49,7 +49,7 @@ Tested on the local API on 23 Dec 2026 with a recording named `KBR2 kéɖè, tes
 ## Edge cases
 
 - A pending recording without a Kabiyè text has no key. Its name and tags still match.
-- A name with tones in NFD, typed in NFC: the key part finds it when the recording has a text, unless the term has a digit or only one letter.
+- A name with tones in NFD, typed in NFC: the key part finds it when the recording has a text, unless the term has fewer than two letters.
 - `*` in a term works as a wildcard in PostgREST. Harmless.
 - The filters of the list stay in the address and in the browser's store. An old stored filter `{ name: … }` has no field on the page any more. "Clear filters" is offered only when no row matches, so `getList` for `audios` drops the key (seen in Chromium, 23 Dec 2026).
 
@@ -62,7 +62,7 @@ No table, column, policy, view or function changes. The search reads the same ro
 ## Done means
 
 1. Regression tests, each failing on today's code:
-   - B4 in a new `admin/src/lib/audio-search.test.ts`: the exact filter text for `kéɖè, (a)` in NFC and in NFD, which is the same, and for `50%` and `"q"`. The Kabiyè text part is left out for `a_12`, `kéɖè 2` and `(a)`.
+   - B4 in a new `admin/src/lib/audio-search.test.ts`: the exact filter text for `kéɖè, (a)` in NFC and in NFD, which is the same, and for `50%` and `"q"`. The Kabiyè text part is left out for `a_12` and `(a)`, and kept for `kéɖè 2`.
    - B5 in `data-provider.test.ts`: `getList('audios', { filter: { q: 'kéɖè', status: 'pending' } })` calls the base provider with `or@` and `status`, and without `q`.
    - R7 in `audio-review-ui.test.tsx`: the Audios list shows the search field and the status field without a click.
 2. By hand on a local stack: `kéɖè`, `keɖe` and `KEƉE` find the same recording in the picker and in the list. `a, b` gives no error. The Lesson filter of sections finds a lesson from three letters, and the column shows its title.
