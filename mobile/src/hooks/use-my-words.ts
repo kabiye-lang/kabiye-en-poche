@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
+import { readListForWrite } from '../utils/stored-list'
+
 /**
  * The words this learner has saved -- from finishing a lesson or bookmarking a
  * dictionary entry -- and whether they have written any of them.
@@ -80,14 +82,28 @@ export function recordWritten(existing: MyWord[], headword: string): MyWord[] {
   return existing.map((word) => (word.headword === headword ? { ...word, writtenCount: word.writtenCount + 1 } : word))
 }
 
+/** A wrong `lexemeId` does not count: the word is still the learner's. */
+function isMyWord(item: unknown): item is MyWord {
+  if (typeof item !== 'object' || item === null) return false
+  const { headword, firstSeen, writtenCount } = item as Partial<MyWord>
+  return (
+    typeof headword === 'string' &&
+    typeof firstSeen === 'string' &&
+    typeof writtenCount === 'number' &&
+    Number.isInteger(writtenCount) &&
+    writtenCount >= 0
+  )
+}
+
+/** The saved words, to show them. Never write this list back: see `readListForWrite`. */
 async function read(): Promise<MyWord[]> {
   try {
     const raw = await AsyncStorage.getItem(MY_WORDS_KEY)
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed) ? parsed : []
   } catch {
-    // A list we cannot read is the same as an empty one. Losing it costs the learner a
-    // count, not their progress through the lessons, which lives elsewhere.
+    // Shown as empty, and nothing is lost by that. The words are the learner's own list
+    // and the only copy, so a mutation reads them with `readListForWrite` instead.
     return []
   }
 }
@@ -145,7 +161,7 @@ export function useMyWords() {
   const addMet = useCallback(
     (met: { headword: string; lexemeId?: string }[]) =>
       enqueue(async () => {
-        const next = mergeWords(await read(), met)
+        const next = mergeWords(await readListForWrite(MY_WORDS_KEY, isMyWord), met)
         await AsyncStorage.setItem(MY_WORDS_KEY, JSON.stringify(next))
         setWords(next)
         return next
@@ -156,7 +172,7 @@ export function useMyWords() {
   const markWritten = useCallback(
     (headword: string) =>
       enqueue(async () => {
-        const next = recordWritten(await read(), headword)
+        const next = recordWritten(await readListForWrite(MY_WORDS_KEY, isMyWord), headword)
         await AsyncStorage.setItem(MY_WORDS_KEY, JSON.stringify(next))
         setWords(next)
         return next

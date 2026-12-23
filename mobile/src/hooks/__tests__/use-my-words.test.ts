@@ -62,6 +62,39 @@ describe('useMyWords concurrency', () => {
   })
 })
 
+describe('useMyWords after a failed read', () => {
+  it.each([
+    ['addMet', (words: ReturnType<typeof useMyWords>) => words.addMet([{ headword: 'luu' }])],
+    ['markWritten', (words: ReturnType<typeof useMyWords>) => words.markWritten('abaa')],
+  ])('%s writes nothing, and the next addMet keeps the earlier words', async (_name, mutate) => {
+    const saved = ['abaa', 'keɖe'].map((headword) => ({
+      headword,
+      firstSeen: '2026-10-01T00:00:00.000Z',
+      writtenCount: 2,
+    }))
+    let store = JSON.stringify(saved)
+    const getItem = (AsyncStorage.getItem as jest.Mock).mockReset().mockRejectedValue(new Error('disk'))
+    const setItem = (AsyncStorage.setItem as jest.Mock)
+      .mockReset()
+      .mockImplementation((_key: string, value: string) => {
+        store = value
+        return Promise.resolve()
+      })
+
+    const { result } = await renderHook(() => useMyWords())
+    await act(async () => {
+      await expect(mutate(result.current)).rejects.toThrow('disk')
+    })
+    expect(setItem).not.toHaveBeenCalled()
+
+    getItem.mockImplementation(() => Promise.resolve(store))
+    await act(async () => {
+      await result.current.addMet([{ headword: 'luu' }])
+    })
+    expect(JSON.parse(store)).toEqual([...saved, expect.objectContaining({ headword: 'luu', writtenCount: 0 })])
+  })
+})
+
 describe('mergeWords', () => {
   it('saves two homographs as two words', () => {
     // Keyed by headword, saving abaa₂ after abaa₁ was dropped as already saved.

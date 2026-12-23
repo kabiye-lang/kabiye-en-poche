@@ -7,6 +7,7 @@ import { Link, router, Stack, useLocalSearchParams } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 
 import { useLingui } from '@lingui/react/macro'
+import { toast } from 'sonner-native'
 
 import { AudioPlayButton } from '../../components/audio-play-button'
 import { ArrowRightIcon, InfoIcon, ShareNetworkIcon } from '../../components/icons'
@@ -287,7 +288,12 @@ const WordDetailsScreen: React.FC = () => {
           // Await the write before navigating: My words reads storage on mount, so
           // pushing first showed an empty list for the word just added.
           onPress={async () => {
-            await addMet([{ headword: entry_data.headword, lexemeId }])
+            try {
+              await addMet([{ headword: entry_data.headword, lexemeId }])
+            } catch {
+              toast.error(t`Error`, { description: t`Could not save the word. Please try again.` })
+              return
+            }
             router.push('/dictionary/my-words')
           }}
           className="bg-foreground flex-[1.2] items-center rounded-full py-4"
