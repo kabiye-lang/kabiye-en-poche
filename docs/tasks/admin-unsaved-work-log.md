@@ -16,3 +16,5 @@ Spec: `docs/specs/SPEC-admin-unsaved-work.md`
 - 2026-12-23, round 1 in Chromium: 52 new checks pass (recording in a picker with "no", "yes" and a refused save, typing during a slow save, Back during a slow save, offline). The first scripts pass again: 53, 27 and 42 checks.
 - 2026-12-23, seen once and not reproduced: "resets an approved draft when a refetch shows a replaced file" in `audio-review-ui.test.tsx` failed in one run, because its message had already left the screen. It passed in every later run, also under load.
 - Left as they are, from the verify: a sign-out that fails after "yes" (P3-1), a question after an undone change in a section (P3-2), and two Back calls in one instant (P3-4).
+- 2026-12-23, diff review of `6ca1103`: SHIP in the first round, by the Claude `reviewer` agent (same vendor). Codex was at its limit until 27 Dec, 07:15, and OpenCode was not used, by the owner's rule. Two P2 and three P3, all open, in `review-notes/fix-admin-unsaved-work.md`.
+- 2026-12-23, final code: 133 unit tests, build and types pass. Lint did not run: `typescript-eslint` does not support the installed TypeScript 7.
