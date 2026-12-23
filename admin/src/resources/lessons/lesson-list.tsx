@@ -1,6 +1,7 @@
 import {
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
   List,
   NumberField,
@@ -50,6 +51,7 @@ export const LessonList = () => (
       <TextField source="difficulty" />
       <TextField source="status" />
       <NumberField source="position" />
+      <EditButton />
     </Datagrid>
   </List>
 )

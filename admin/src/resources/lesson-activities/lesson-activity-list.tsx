@@ -2,6 +2,7 @@ import {
   AutocompleteInput,
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
   List,
   NumberField,
@@ -45,6 +46,7 @@ export const LessonActivityList = () => (
       <TextField source="activity_type" label="Type" />
       <TextField source="question_en" label="Question (EN)" />
       <NumberField source="position" />
+      <EditButton />
     </Datagrid>
   </List>
 )
