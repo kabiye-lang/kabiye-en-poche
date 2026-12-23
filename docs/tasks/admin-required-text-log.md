@@ -8,3 +8,4 @@ Spec: `docs/specs/SPEC-admin-required-text.md`
 - 2026-12-23, verify round 1: fixed in d824f11, inside `ActivityDataFormInput`. 24 browser checks pass on the activity create and edit pages. The spec has the addition.
 - 2026-12-23, final code: 138 unit tests, build and types pass. Lint did not run: `typescript-eslint` does not support the installed TypeScript 7.
 - Merge with `fix/admin-markdown-safe`: one conflict in `markdown-input.tsx`. Keep the outer `<div>` of that branch and the label with ` *` of this one. That branch imports `@uiw/react-md-editor/nohighlight`, so the `vi.mock` path in `required-text.test.tsx` must change to it.
+- 2026-12-23, diff review of `1e7b985`: SHIP in the first round, by the Claude `reviewer` agent (same vendor). Two P3, open, in `review-notes/fix-admin-required-text.md`.
