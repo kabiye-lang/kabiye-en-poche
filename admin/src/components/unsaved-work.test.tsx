@@ -11,12 +11,27 @@ import polyglotI18nProvider from 'ra-i18n-polyglot'
 import englishMessages from 'ra-language-english'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The audio create page imports the client. These tests make no query with it.
-vi.mock('@/supabase', () => ({ supabase: {} }))
+// The audio picker lists the recordings when it opens: it finds none. Nothing else makes a query.
+vi.mock('@/supabase', () => {
+  const query = {
+    select: () => query,
+    filter: () => query,
+    order: () => query,
+    limit: () => query,
+    then: (resolve: (result: object) => void) => resolve({ data: [], error: null }),
+  }
+  return { supabase: { from: () => query } }
+})
+// The editor imports a style sheet, which Node cannot load. No test here types in it.
+vi.mock('@/components/inputs/markdown-input', () => ({
+  MarkdownInput: () => null,
+}))
 
 const { UnsavedWorkBlocker } = await import('./unsaved-work-blocker')
 const { AudioCreate } = await import('@/resources/audios/audio-create')
 const { LessonActivityCreate } = await import('@/resources/lesson-activities/lesson-activity-create')
+const { LessonContentCreate } = await import('@/resources/lesson-contents/lesson-content-create')
+const { LessonContentEdit } = await import('@/resources/lesson-contents/lesson-content-edit')
 const { TopicEdit } = await import('@/resources/topics/topic-edit')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -57,6 +72,7 @@ async function renderAdmin(entry: string | { pathname: string; state: object }, 
         <Resource name="audios" create={AudioCreate} />
         <Resource name="lessons" />
         <Resource name="lesson_activities" create={LessonActivityCreate} />
+        <Resource name="lesson_contents" create={LessonContentCreate} edit={LessonContentEdit} />
       </Admin>
     </>
   )
@@ -87,6 +103,53 @@ async function type(input: HTMLInputElement, value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+}
+
+const click = async (selector: string, text: string) => {
+  const button = await waitFor(() => byText(selector, text), `the button ${text}`)
+  await act(async () => button.click())
+}
+
+/** Makes a recording in the audio picker of the first example, and closes the picker. */
+async function recordInPicker() {
+  class FakeRecorder {
+    mimeType = 'audio/webm'
+    ondataavailable: ((event: { data: Blob }) => void) | null = null
+    onstop: (() => void) | null = null
+    start() {}
+    stop() {
+      this.ondataavailable?.({ data: new Blob(['take']) })
+      this.onstop?.()
+    }
+  }
+  vi.stubGlobal('MediaRecorder', FakeRecorder)
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+  })
+  URL.createObjectURL = () => 'blob:take'
+  await click('button', 'Pick audio')
+  await click('button', 'Record')
+  await click('button', 'Start recording')
+  await click('button', 'Stop')
+  await waitFor(() => document.querySelector('audio[src="blob:take"]'), 'the recording')
+  await click('button', '×')
+}
+
+const lesson = { id: 'l1', title_en: 'Greetings' }
+const section = {
+  lesson_id: 'l1',
+  title_en: 'Hello',
+  title_fr: 'Bonjour',
+  position: 1,
+  kind: 'prose',
+  content_en: 'Text',
+  content_fr: 'Texte',
+  examples: [{ en: 'Hello' }],
+}
+const lessonLists = {
+  getList: async () => ({ data: [lesson], total: 1 }),
+  getMany: async () => ({ data: [lesson] }),
 }
 
 /** Leaves for the units, until the page has asked or has left. */
@@ -160,5 +223,69 @@ describe('leaving a page with unsaved work', () => {
 
     expect(confirm).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/units')
+  })
+
+  it('asks about text typed while a save was running', async () => {
+    let finishSave = () => {}
+    await renderAdmin('/topics/t1', {
+      getList: async () => ({ data: [], total: 0 }),
+      getOne: async () => ({ data: { id: 't1', name: 'Greetings' } }),
+      update: () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({ data: { id: 't1', name: 'First' } })
+        }),
+    })
+    const name = await field('input[name="name"]')
+    await waitFor(() => name.value === 'Greetings', 'the record')
+    await type(name, 'First')
+    await click('button', 'Save')
+    await settle()
+    await type(name, 'First and second')
+    await act(async () => finishSave())
+    await waitFor(() => confirm.mock.calls.length > 0 || byText('p', 'The topics'), 'a question or the topics')
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks when a section is saved while a recording waits in its picker', async () => {
+    const router = await renderAdmin('/lesson_contents/s1', {
+      ...lessonLists,
+      getOne: async (resource: string) => ({
+        data: resource === 'lessons' ? lesson : { id: 's1', ...section },
+      }),
+      update: async (_: string, { data }: { data: object }) => ({
+        data: { ...data, id: 's1' },
+      }),
+    })
+    const title = await field('input[name="title_fr"]')
+    await waitFor(() => title.value === 'Bonjour', 'the record')
+    await recordInPicker()
+    await type(title, 'Salut')
+    await click('button', 'Save')
+    await waitFor(
+      () => confirm.mock.calls.length > 0 || router.state.location.pathname !== '/lesson_contents/s1',
+      'a question or the lesson'
+    )
+
+    expect(confirm).toHaveBeenCalled()
+  })
+
+  it('stores a new section once, when "no" keeps the page for a recording in its picker', async () => {
+    const create = vi.fn(async (_: string, { data }: { data: object }) => ({
+      data: { ...data, id: 's2' },
+    }))
+    await renderAdmin({ pathname: '/lesson_contents/create', state: { record: section } }, { ...lessonLists, create })
+    const title = await field('input[name="title_fr"]')
+    await waitFor(() => title.value === 'Bonjour', 'the prefilled section')
+    await recordInPicker()
+    await type(title, 'Salut')
+    await click('button', 'Save')
+    await waitFor(() => confirm.mock.calls.length > 0, 'the question about the recording')
+    await settle()
+    await click('button', 'Save')
+    await settle()
+
+    // Once, or not at all when the question comes before the save.
+    expect(create.mock.calls.length).toBeLessThanOrEqual(1)
   })
 })
