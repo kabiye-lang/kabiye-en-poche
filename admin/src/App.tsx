@@ -27,10 +27,40 @@ import units from './resources/units'
 const queryClient = new QueryClient()
 const i18nProvider = polyglotI18nProvider(() => mergeTranslations(englishMessages, raSupabaseEnglishMessages), 'en')
 
+const focusOutline = { outline: '2px solid #0a0a0a', outlineOffset: '2px' }
+const innerFocusOutline = { ...focusOutline, outlineOffset: '-2px' }
+
 const myLightTheme = deepmerge(bwLightTheme, {
   palette: {
     background: {
       default: '#fafafb',
+    },
+  },
+  typography: {
+    fontFamily: 'Andika, Geist, sans-serif',
+  },
+  // The black and white theme has no ripple, which is Material UI's only focus mark.
+  components: {
+    MuiButtonBase: {
+      styleOverrides: {
+        root: { '&.Mui-focusVisible': focusOutline },
+      },
+    },
+    // Inside the tab and the menu item, because the tab bar and the menu cut what is outside.
+    MuiTab: {
+      styleOverrides: {
+        root: { '&.Mui-focusVisible': innerFocusOutline },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: { '&.Mui-focusVisible': innerFocusOutline },
+      },
+    },
+    MuiTablePagination: {
+      styleOverrides: {
+        select: { '&:focus-visible': focusOutline },
+      },
     },
   },
 })
