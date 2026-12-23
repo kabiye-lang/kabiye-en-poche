@@ -285,12 +285,15 @@ describe('an untrimmed MP4 recording is named .m4a', () => {
   })
 
   it('on the edit page', async () => {
-    await renderAdmin('/audios/a1')
+    const update = await renderAdmin('/audios/a1')
     await click(await button('Record new'))
     await recordUntrimmed()
     await click(await button('Save'))
-    await waitFor(() => uploadAudioToStorage.mock.calls.length > 0, 'the upload')
-    expect(uploadAudioToStorage.mock.calls[0][1]).toBe('keɖe.m4a')
+    await waitFor(() => update.mock.calls.length > 0, 'the update call')
+    // The upload names the file after the bytes of the recording, so it gets no name.
+    expect(uploadAudioToStorage.mock.calls).toEqual([[expect.any(Blob)]])
+    expect(uploadAudioToStorage.mock.calls[0][0]).toMatchObject({ size: 3, type: 'audio/mp4' })
+    expect(update.mock.calls[0][1].data.name).toBe('keɖe')
   })
 
   it('in the picker', async () => {
