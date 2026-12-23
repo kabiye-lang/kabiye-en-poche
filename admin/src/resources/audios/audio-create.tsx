@@ -65,6 +65,7 @@ export const AudioCreate = () => {
     if (submitting.current) return
     submitting.current = true
     setUploading(true)
+    let leaving = false
     try {
       let blobToUpload: Blob | null = null
       let fileName = ''
@@ -120,16 +121,21 @@ export const AudioCreate = () => {
           err instanceof PublishError ? err.message : `Audio uploaded, but review fields were not saved: ${message}`,
           { type: 'warning' }
         )
+        leaving = true
         redirect('list', 'audios')
         return
       }
       notify('ra.notification.created')
+      // The flags stay set: the page leaves, and a click before the list shows must not upload again.
+      leaving = true
       redirect('list', 'audios')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Upload failed', { type: 'error' })
     } finally {
-      submitting.current = false
-      setUploading(false)
+      if (!leaving) {
+        submitting.current = false
+        setUploading(false)
+      }
     }
   }
 

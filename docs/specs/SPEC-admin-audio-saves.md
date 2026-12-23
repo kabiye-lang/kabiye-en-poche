@@ -25,7 +25,7 @@ The upload function does not change either. It trusts a known extension in the f
 ### `admin/src/resources/audios/audio-create.tsx`
 
 - A `useRef(false)` flag `submitting`, tested and set on the first lines of `handleSubmit`, before the first `await`. State alone is not enough: two clicks in one render both read the old value.
-- `setUploading(true)` right after it. All the rest of `handleSubmit` goes inside the `try`, with trim, tag check and `checkApproval`. The `finally` clears both.
+- `setUploading(true)` right after it. All the rest of `handleSubmit` goes inside the `try`, with trim, tag check and `checkApproval`. The `finally` clears both when the page stays. After an upload both stay set, because the page leaves and a click before the list shows would upload again.
 - `assertAudioSize` on the final blob, after the trim, before the upload.
 - `recordingFileName` for both record branches.
 
