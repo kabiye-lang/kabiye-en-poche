@@ -839,4 +839,9 @@ describe('the search of the Audios list', () => {
       },
     })
   })
+
+  it('ignores a stored filter on the old `name` field and a blank search, which no field would explain', async () => {
+    await dataProvider.getList('audios', { filter: { name: 'Test tone 1', q: '  ', status: 'pending' } })
+    expect(baseGetList).toHaveBeenLastCalledWith('audios', { filter: { status: 'pending' } })
+  })
 })
