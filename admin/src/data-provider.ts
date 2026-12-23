@@ -166,6 +166,25 @@ async function republishAndRethrow(id: Identifier, err: unknown): Promise<never>
   throw err
 }
 
+/** Remove the public copy. After a failure the file can be gone all the same, so publish it again. */
+async function unpublishStored(stored: RaRecord) {
+  try {
+    await unpublishAudio(stored.storage_path)
+  } catch (err) {
+    await republishAndRethrow(stored.id, err)
+  }
+}
+
+/** True only when a read shows that the row is gone. */
+async function isDeleted(id: Identifier): Promise<boolean> {
+  try {
+    return !(await storedAudios([id])).length
+  } catch (err) {
+    console.error('Failed to read the audio again:', err)
+    return false
+  }
+}
+
 /** The row is deleted, its private file is not. */
 class TakeNotDeletedError extends Error {}
 
@@ -174,11 +193,12 @@ class TakeNotDeletedError extends Error {}
  * file goes last, so a row never stays without its recording.
  */
 async function deleteAudio(stored: RaRecord) {
-  if (isPlayable(stored)) await unpublishAudio(stored.storage_path)
+  if (isPlayable(stored)) await unpublishStored(stored)
   try {
     await baseDataProvider.delete('audios', { id: stored.id, previousData: stored })
   } catch (err) {
-    await republishAndRethrow(stored.id, err)
+    // The row can be deleted although the answer was lost: then the private file goes too.
+    if (!(await isDeleted(stored.id))) await republishAndRethrow(stored.id, err)
   }
   try {
     await deleteTake(stored.storage_path)
@@ -223,7 +243,7 @@ async function updateReviewed(id: Identifier, data: Record<string, unknown>, rev
 async function writeAudio(stored: RaRecord, data: Record<string, unknown>, reviewed: Reviewed) {
   const next: Record<string, unknown> = { ...stored, ...data }
   if (isPlayable(stored) && (!isPlayable(next) || next.storage_path !== stored.storage_path)) {
-    await unpublishAudio(stored.storage_path)
+    await unpublishStored(stored)
   }
   let saved: RaRecord
   try {

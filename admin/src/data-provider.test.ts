@@ -534,13 +534,13 @@ describe('the public bucket holds the file of an approved recording only', () =>
   it('writes nothing when the public copy cannot be removed', async () => {
     db.failCalls = { [removePublic('approved')]: refusal }
     await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
-    expect(db.calls).toEqual(unpublish('approved'))
+    expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
   })
 
   it('keeps a recording whose only file is public in the private bucket before it removes the public copy', async () => {
     db.failCalls = { [keepPrivate('approved')]: refusal }
     await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
-    expect(db.calls).toEqual([keepPrivate('approved')])
+    expect(db.calls).toEqual([keepPrivate('approved'), publish('approved')])
 
     db.calls = []
     db.failCalls = {}
@@ -636,7 +636,7 @@ describe('the public bucket holds the file of an approved recording only', () =>
 
     db.failCalls = { [removePublic('approved')]: refusal }
     await expect(del('approved')).rejects.toThrow('refused')
-    expect(db.calls).toEqual(unpublish('approved'))
+    expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
 
     db.calls = []
     db.failCalls = { 'delete approved': refusal }
@@ -663,5 +663,37 @@ describe('the public bucket holds the file of an approved recording only', () =>
     db.failCalls = { [deleteTake('word')]: refusal, [deleteTake('stale')]: refusal }
     await expect(remove('word')).rejects.toThrow(left('word'))
     await expect(removeMany(['stale'])).rejects.toThrow(`${left('stale')} Deleted: "audio stale". Not deleted: none.`)
+  })
+
+  it('removes the private file when the row is deleted although its answer was lost', async () => {
+    db.failCalls = {
+      get 'delete approved'() {
+        db.tables.audios = db.tables.audios.filter((row) => row.id !== 'approved')
+        return { message: 'Failed to fetch' }
+      },
+    }
+    await expect(remove('approved')).resolves.toMatchObject({ data: { id: 'approved' } })
+    expect(db.calls).toEqual([...unpublish('approved'), 'delete approved', deleteTake('approved')])
+  })
+
+  it.each([
+    ['a reject', () => update('approved', { status: 'rejected' })],
+    ['a delete', () => remove('approved')],
+  ])('publishes again when the answer to the removal of the public copy is lost in %s', async (_label, run) => {
+    db.failCalls = { [removePublic('approved')]: { message: 'Failed to fetch' } }
+    await expect(run()).rejects.toThrow('Failed to fetch')
+    expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
+    expect(seen('approved')).toMatchObject({ status: 'approved' })
+  })
+
+  it('takes a recording whose only file is public as published, and gives it a private copy', async () => {
+    const missing = { message: 'Object not found', statusCode: '404' }
+    db.failCalls = { [publish('approved')]: missing }
+    await update('approved', {})
+    expect(db.calls).toEqual([publish('approved'), keepPrivate('approved')])
+
+    // No file in either bucket.
+    db.failCalls = { [publish('approved')]: missing, [keepPrivate('approved')]: missing }
+    await expect(update('approved', {})).rejects.toBeInstanceOf(PublishError)
   })
 })

@@ -71,9 +71,14 @@ async function copyAudio(storagePath: string, from: AudioBucket, to: AudioBucket
   return error?.statusCode === '409' ? null : error
 }
 
-/** Copy a recording to the public bucket. The database refuses it unless the row is playable. */
+/**
+ * Copy a recording to the public bucket. The database refuses it unless the row is playable.
+ * A recording older than the private bucket can have a public file only: it is published
+ * already, and gets its private copy here.
+ */
 export async function publishAudio(storagePath: string): Promise<void> {
   const error = await copyAudio(storagePath, 'audio-takes', 'audios')
+  if (error?.statusCode === '404' && !(await copyAudio(storagePath, 'audios', 'audio-takes'))) return
   if (error) throw new Error(error.message)
 }
 
