@@ -25,7 +25,7 @@ The edit page fills in the name, so "Upload new" with an `.m4a` file goes wrong 
 
 What the wrong extension does, same day, with files served under each name and type:
 
-- WebKit refuses every MP4 file named `.webm`, a WebKit recording or an ordinary `.m4a`. The same bytes named `.m4a` play. So the show page, the edit page and the picker cannot play the recording in Safari.
+- WebKit refuses an MP4 file named `.webm`: a WebKit recording, or an `.m4a` made by `ffmpeg`. The same bytes named `.m4a` play. Corrected after the build: an `.m4a` made by `afconvert` plays under both names, so it proves nothing in a check. So the show page, the edit page and the picker cannot play the recording in Safari.
 - Chromium and Firefox play it.
 - Apple's own player (AVFoundation on macOS) plays it when the type sent with the file is `audio/x-m4a` or `audio/mp4`, as here. The app on an iPhone was not tested.
 
@@ -49,7 +49,7 @@ The last test on byte 1 means Layer III. It keeps out raw AAC (`FF F1`, `FF F9`)
 
 Anything else throws `This file type is not supported. Use an M4A, MP3, WAV, WebM or OGG file.` Nothing is uploaded and no row is written.
 
-Question 1, for the owner: refuse such files, yes or no? Recommended: yes. The function does not know their extensions, so it would store them as `.webm` again. To accept FLAC or AAC, the function must change and be deployed too.
+Question 1, for the owner: refuse such files, yes or no? Answer (23 Dec 2026): yes. The function does not know their extensions, so it would store them as `.webm` again. To accept FLAC or AAC, the function must change and be deployed too.
 
 - `uploadAudio`: after the session check, read the format. Send the file as `new Blob([file], { type })` under the file name `audio.<extension>`. The field `name` stays `metadata.name || 'Untitled'`, so the title of the recording does not change.
 - `uploadAudioToStorage(blob)`: the parameter `fileName` goes. Read the format, use its extension for the path, upload `new Blob([blob], { type })`, and return that type as `mimeType`. The new Blob is needed: for a Blob, `storage-js` sends the Blob's own type and ignores `contentType`.
@@ -157,3 +157,4 @@ No table, column, policy, view or function changes. Files go to the private buck
    - Upload a FLAC file on both pages. The message shows, and there is no new row and no new file.
 4. `pnpm --filter admin test`, `check-types` and `build` pass. Lint cannot run with TypeScript 7.
 5. A trial merge with the last branch of the admin chain that has commits (handoff, "Order": sections 3, 6, 7, 8, 9) has no conflict, and the admin tests pass on the result. Do it in a detached worktree and remove it.
+   - Result (23 Dec 2026): not met as written. A plain merge conflicts in `audio-create.tsx` and `audio-edit.tsx`, because section 3 indents both forms by one more level around the `accept` line. `git merge -Xignore-space-change` has no conflict and keeps both changes. Then indent the two `accept` lines by 2 more spaces.
