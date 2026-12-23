@@ -56,7 +56,12 @@ export const LessonEdit = () => (
       </FormTab>
 
       <FormTab label="Contents">
-        <ReferenceManyField reference="lesson_contents" target="lesson_id" label={false}>
+        <ReferenceManyField
+          reference="lesson_contents"
+          target="lesson_id"
+          label={false}
+          sort={{ field: 'position', order: 'ASC' }}
+        >
           <Datagrid rowClick="edit" bulkActionButtons={false}>
             <TextField source="title_en" label="Title (EN)" />
             <NumberField source="position" />
@@ -67,7 +72,12 @@ export const LessonEdit = () => (
       </FormTab>
 
       <FormTab label="Activities">
-        <ReferenceManyField reference="lesson_activities" target="lesson_id" label={false}>
+        <ReferenceManyField
+          reference="lesson_activities"
+          target="lesson_id"
+          label={false}
+          sort={{ field: 'position', order: 'ASC' }}
+        >
           <Datagrid rowClick="edit" bulkActionButtons={false}>
             <TextField source="activity_type" label="Type" />
             <TextField source="question_en" label="Question (EN)" />
