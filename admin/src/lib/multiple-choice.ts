@@ -43,6 +43,33 @@ export function answersByLanguage(data: MultipleChoiceData): Record<string, stri
   return answers
 }
 
+/**
+ * Refuses a list that is too short to hold the right answer, for a learner in English or French.
+ *
+ * Follows `quiz-step.tsx` in mobile for the list on screen, and `correctIndex` for the position.
+ */
+function shortListError(lists: [string, unknown[]][], answer: string | Record<string, unknown>): string | undefined {
+  const options: Record<string, unknown[] | undefined> = Object.fromEntries(lists)
+
+  for (const lang of ['en', 'fr']) {
+    const own = options[lang] ? lang : 'en'
+    const shown = options[own]?.length ? own : 'kbp'
+    const list = options[shown]
+    if (!list?.length) continue
+
+    const positions =
+      typeof answer === 'string'
+        ? lists.map(([, values]) => values.indexOf(answer))
+        : [shown === 'kbp' ? 'kbp' : lang, 'en', 'fr', 'kbp'].map((key) =>
+            answer[key] ? (options[key] ?? []).indexOf(answer[key]) : -1
+          )
+    const index = positions.find((position) => position >= 0) ?? -1
+    if (list[index] == null)
+      return `The ${LANGUAGE_NAMES[shown]} options have no option at the position of the correct answer`
+  }
+  return undefined
+}
+
 /** Why a multiple-choice activity cannot be saved, or undefined. Compares exactly, as the app does. */
 export function multipleChoiceError(data: MultipleChoiceData): string | undefined {
   const options = data.options as Record<string, string[] | undefined> | null | undefined
@@ -59,7 +86,7 @@ export function multipleChoiceError(data: MultipleChoiceData): string | undefine
     if (!answer.trim()) return 'Correct answer is required'
     if (!lists.some(([, list]) => list.includes(answer)))
       return 'The correct answer must be the same as one of the options'
-    return undefined
+    return shortListError(lists, answer)
   }
 
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return 'Correct answer is required'
@@ -74,5 +101,5 @@ export function multipleChoiceError(data: MultipleChoiceData): string | undefine
       return `The correct answer (${name}) must be the same as one of the ${name} options`
     }
   }
-  return undefined
+  return shortListError(lists, answer as Record<string, unknown>)
 }

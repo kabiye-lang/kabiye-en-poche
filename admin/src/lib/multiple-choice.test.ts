@@ -13,6 +13,7 @@ describe('multipleChoiceError', () => {
     ['a text that is an option of one language', { options: { en, fr }, correct_answer: 'deux' }],
     ['an object that matches by language', { options: { en, fr }, correct_answer: { en: 'two', fr: 'deux' } }],
     ['an object with blank languages', { options: { en, fr }, correct_answer: { en: 'two', fr: '', kbp: null } }],
+    ['a short Kabiyè list that the app never shows', { options: { en, fr, kbp: ['keɖe'] }, correct_answer: 'two' }],
   ])('accepts %s', (_, data) => {
     expect(multipleChoiceError(data)).toBeUndefined()
   })
@@ -46,6 +47,16 @@ describe('multipleChoiceError', () => {
     ['an object with only blanks', { options: { en }, correct_answer: { en: '' } }, required],
     ['an array', { options: { kbp }, correct_answer: ['keɖe'] }, required],
     ['a number in an object', { options: { en }, correct_answer: { en: 3 } }, required],
+    [
+      'a text at a position that another language does not have',
+      { options: { en: ['one'], fr }, correct_answer: 'deux' },
+      'The EN options have no option at the position of the correct answer',
+    ],
+    [
+      'an object at a position that another language does not have',
+      { options: { en, fr: ['un'] }, correct_answer: { en: 'two' } },
+      'The FR options have no option at the position of the correct answer',
+    ],
   ])('refuses %s', (_, data, message) => {
     expect(multipleChoiceError(data)).toBe(message)
   })
@@ -96,10 +107,19 @@ describe('agreement with the app', () => {
 
     const disagreements = accepted.filter((row) => {
       const shown = answersByLanguage(row)
-      return (['en', 'fr', 'kbp'] as const).some((lang) => {
+      const wrongAnswer = (['en', 'fr', 'kbp'] as const).some((lang) => {
         const index = correctIndex(row, lang)
         return index < 0 || (shown[lang] && row.options[lang]?.[index] !== shown[lang])
       })
+      // The list each learner sees, chosen as `quiz-step.tsx` in mobile does.
+      const noRightOption = (['en', 'fr'] as const).some((lang) => {
+        const { kbp } = row.options
+        const own = row.options[lang] ?? row.options.en
+        const useKbp = !own?.length && kbp?.length
+        const list = (useKbp ? kbp : own) ?? []
+        return list.length > 0 && !list[correctIndex(row, useKbp ? 'kbp' : lang)]
+      })
+      return wrongAnswer || noRightOption
     })
     expect(disagreements).toEqual([])
   })
