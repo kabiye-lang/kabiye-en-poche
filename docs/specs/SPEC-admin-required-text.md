@@ -39,6 +39,10 @@ Keep `required()` on selects and references.
 - It shows an error only when the field `isTouched`. The Markdown editor never reports a blur, so its error would never show. Show it when the field is touched or the form was submitted (`useFormState().isSubmitted`).
 - `ra-input.tsx` and `audio-url-input.tsx` use the same component and get the same behaviour.
 
+### `admin/src/components/inputs/activity-data-form.tsx` (added after the verify)
+
+- It uses `FormError` too, so its error now shows after a refused save. The rule of `data` depends on `activity_type`, and the form checks `data` again only when `data` changes. So the error of the old type stayed after a change of type. After a first save attempt, a change of type now checks `data` again.
+
 ## Edge cases
 
 - Existing rows: the local copy has no blank title or name. An old section with an empty content in one language can no longer be saved until that language is filled. That is the same rule as the database, except for an empty string, which the database accepts. The owner said yes to both languages on 23 Dec 2026.
