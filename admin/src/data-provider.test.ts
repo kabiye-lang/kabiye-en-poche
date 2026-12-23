@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Row = Record<string, unknown>
 
 // A small in-memory stand-in for the Supabase client the audio paths read and write
-// through. Writes land in `written`, not in the tables.
+// through. Writes land in `written`, and in the tables only when `applyWrites` is set.
 const db = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   written: [] as { id: unknown; data: Row }[],
@@ -13,6 +13,11 @@ const db = vi.hoisted(() => ({
   failRead: null as { table: string; status: number; skip: number } | null,
   // Runs just before a write is matched, to change the table between the checks and the write.
   beforeWrite: null as (() => void) | null,
+  applyWrites: false,
+  // Every row write, row delete and storage call, in order.
+  calls: [] as string[],
+  // The calls that fail, by their text in `calls`, with the error they give.
+  failCalls: {} as Record<string, { message: string; statusCode?: string }>,
 }))
 
 vi.mock('@/supabase', () => {
@@ -32,8 +37,13 @@ vi.mock('@/supabase', () => {
         const fail = db.failOn
         if (fail && rows.some((row) => row.id === fail.id))
           return { data: null, error: fail.error, status: fail.status }
-        for (const row of rows) db.written.push({ id: row.id, data: patch })
-        return { data: rows.map((row) => ({ ...row, ...patch })), error: null, status: 200 }
+        const saved = rows.map((row) => ({ ...row, ...patch }))
+        for (const row of rows) {
+          db.written.push({ id: row.id, data: patch })
+          db.calls.push(`update ${row.id}`)
+          if (db.applyWrites) Object.assign(row, patch)
+        }
+        return { data: saved, error: null, status: 200 }
       }
       const failRead = db.failRead
       if (failRead?.table === table && failRead.skip-- <= 0) {
@@ -60,7 +70,18 @@ vi.mock('@/supabase', () => {
     }
     return builder
   }
-  return { supabase: { from: query } }
+  const storageCall = async (call: string) => {
+    db.calls.push(call)
+    return db.failCalls[call] ? { data: null, error: db.failCalls[call] } : { data: {}, error: null }
+  }
+  const storage = {
+    from: (bucket: string) => ({
+      copy: (from: string, to: string, options: { destinationBucket: string }) =>
+        storageCall(`copy ${bucket}/${from} to ${options.destinationBucket}/${to}`),
+      remove: (paths: string[]) => storageCall(`remove ${bucket}/${paths.join()}`),
+    }),
+  }
+  return { supabase: { from: query, storage } }
 })
 
 vi.mock('ra-supabase', () => ({
@@ -69,10 +90,18 @@ vi.mock('ra-supabase', () => ({
       db.written.push({ id: 'new', data: params.data })
       return { data: { id: 'new', ...params.data } }
     },
+    delete: async (resource: string, params: { id: string }) => {
+      const call = `delete ${params.id}`
+      db.calls.push(call)
+      if (db.failCalls[call]) throw new Error(db.failCalls[call].message)
+      db.tables[resource] = db.tables[resource].filter((row) => row.id !== params.id)
+      return { data: { id: params.id } }
+    },
   }),
 }))
 
 const { CHANGED_SINCE_OPENED, dataProvider } = await import('./data-provider')
+const { PublishError } = await import('@/lib/audio-upload')
 
 const entry = (headword: string, homograph: number | null) => ({
   headword,
@@ -107,6 +136,9 @@ beforeEach(() => {
   db.failOn = null
   db.failRead = null
   db.beforeWrite = null
+  db.applyWrites = false
+  db.calls = []
+  db.failCalls = {}
   db.tables = {
     dictionary_entries: [entry('keɖe', 1), entry('keɖe', 2), entry('caɣʋ', null)],
     audios: [
@@ -449,5 +481,138 @@ describe('every audio write is conditioned on the row the editor saw', () => {
     const save = dataProvider.update('audios', { id: 'word', data: { name: 'renamed' }, previousData: opened })
     await expect(save).rejects.toThrow(CHANGED_SINCE_OPENED)
     expect(db.written).toEqual([])
+  })
+})
+
+describe('the public bucket holds the file of an approved recording only', () => {
+  const publish = (id: string) => `copy audio-takes/${id}.wav to audios/${id}.wav`
+  const unpublish = (id: string) => `remove audios/${id}.wav`
+  const deleteTake = (id: string) => `remove audio-takes/${id}.wav`
+  const refusal = { message: 'refused', statusCode: '403' }
+  const NOT_PUBLISHED =
+    'Approved, but the file is not published yet, so the app cannot play it. Open the recording and save it again.'
+  const remove = (id: string) => dataProvider.delete('audios', { id })
+  const removeMany = (ids: string[]) => dataProvider.deleteMany('audios', { ids })
+  const stored = () => db.tables.audios.map((row) => row.id)
+
+  beforeEach(() => {
+    db.applyWrites = true
+    db.tables.audios.push(audio({ id: 'said', kind: 'sentence', kbp_text: 'Lɩm.', kbp_key: 'lɩm', status: 'approved' }))
+  })
+
+  it.each([
+    ['update', update],
+    ['updateMany', (id: string, data: Row) => updateMany([id], data)],
+  ])('writes the row then copies on approve, removes the copy then writes on reject, through %s', async (_l, write) => {
+    await write('word', { status: 'approved' })
+    expect(db.calls).toEqual(['update word', publish('word')])
+    db.calls = []
+    await write('word', { status: 'rejected' })
+    expect(db.calls).toEqual([unpublish('word'), 'update word'])
+  })
+
+  it('removes the old public copy before the row takes a new file or becomes synthetic', async () => {
+    await update('approved', { storage_path: 'new.wav' })
+    await update('said', { status: 'pending', source: 'tts' })
+    expect(db.calls).toEqual([unpublish('approved'), 'update approved', unpublish('said'), 'update said'])
+  })
+
+  it('copies nothing while a recording is not playable', async () => {
+    await update('word', { name: 'renamed' })
+    expect(db.calls).toEqual(['update word'])
+  })
+
+  it('writes nothing when the public copy cannot be removed', async () => {
+    db.failCalls = { [unpublish('approved')]: refusal }
+    await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
+    expect(db.calls).toEqual([unpublish('approved')])
+  })
+
+  it('puts the public copy back when the write fails, and gives the error of the write', async () => {
+    db.failOn = { id: 'approved', error: { message: 'JWT expired' }, status: 401 }
+    const reject = () => update('approved', { status: 'rejected' })
+    await expect(reject()).rejects.toMatchObject({ status: 401, message: 'JWT expired' })
+    expect(db.calls).toEqual([unpublish('approved'), publish('approved')])
+
+    db.failCalls = { [publish('approved')]: refusal }
+    await expect(reject()).rejects.toMatchObject({ status: 401, message: `JWT expired ${NOT_PUBLISHED}` })
+  })
+
+  it('says that an approved recording is not published when the copy is refused, and copies on the next save', async () => {
+    db.failCalls = { [publish('word')]: refusal }
+    const approve = update('word', { status: 'approved' })
+    await expect(approve).rejects.toBeInstanceOf(PublishError)
+    await expect(approve).rejects.toThrow(NOT_PUBLISHED)
+
+    db.failCalls = {}
+    db.calls = []
+    await update('word', {})
+    expect(db.calls).toEqual([publish('word')])
+  })
+
+  it('takes a file that is already public as published', async () => {
+    db.failCalls = { [publish('word')]: { message: 'The resource already exists', statusCode: '409' } }
+    await update('word', { status: 'approved' })
+    expect(db.calls).toEqual(['update word', publish('word')])
+  })
+
+  it('names a row as saved when only its publication fails in a bulk approval', async () => {
+    db.failCalls = { [publish('sentence')]: refusal }
+    await expect(updateMany(['sentence', 'word'], { status: 'approved' })).rejects.toThrow(
+      `Stopped at "audio sentence": ${NOT_PUBLISHED} Saved: "audio sentence". Not saved: "audio word".`
+    )
+    expect(db.calls).toEqual(['update sentence', publish('sentence')])
+  })
+
+  it.each([
+    ['delete', remove],
+    ['deleteMany', (id: string) => removeMany([id])],
+  ])('deletes the public copy, the row, then the private file, through %s', async (_label, del) => {
+    await del('approved')
+    await del('word')
+    expect(db.calls).toEqual([
+      ...[unpublish('approved'), 'delete approved', deleteTake('approved')],
+      ...['delete word', deleteTake('word')],
+    ])
+  })
+
+  it.each([
+    ['delete', remove],
+    ['deleteMany', (id: string) => removeMany([id])],
+  ])('keeps the recording complete when a step fails, through %s', async (_label, del) => {
+    db.failRead = { table: 'audios', status: 401, skip: 0 }
+    await expect(del('approved')).rejects.toMatchObject({ status: 401 })
+    expect(db.calls).toEqual([])
+    db.failRead = null
+
+    db.failCalls = { [unpublish('approved')]: refusal }
+    await expect(del('approved')).rejects.toThrow('refused')
+    expect(db.calls).toEqual([unpublish('approved')])
+
+    db.calls = []
+    db.failCalls = { 'delete approved': refusal }
+    await expect(del('approved')).rejects.toThrow('refused')
+    expect(db.calls).toEqual([unpublish('approved'), 'delete approved', publish('approved')])
+    expect(stored()).toContain('approved')
+  })
+
+  it('leaves the second recording of a bulk delete complete when its row fails, and names it', async () => {
+    db.failCalls = { 'delete said': refusal }
+    await expect(removeMany(['approved', 'said'])).rejects.toThrow(
+      'Stopped at "audio said": refused Deleted: "audio approved". Not deleted: "audio said".'
+    )
+    expect(db.calls).toEqual([
+      ...[unpublish('approved'), 'delete approved', deleteTake('approved')],
+      ...[unpublish('said'), 'delete said', publish('said')],
+    ])
+    expect(stored()).toContain('said')
+  })
+
+  it('says which private file is left when only that delete fails, and counts the row as deleted', async () => {
+    const left = (id: string) =>
+      `Deleted, but the private file ${id}.wav is still in the audio-takes bucket. Remove it in the Supabase dashboard.`
+    db.failCalls = { [deleteTake('word')]: refusal, [deleteTake('stale')]: refusal }
+    await expect(remove('word')).rejects.toThrow(left('word'))
+    await expect(removeMany(['stale'])).rejects.toThrow(`${left('stale')} Deleted: "audio stale". Not deleted: none.`)
   })
 })

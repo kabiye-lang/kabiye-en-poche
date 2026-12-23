@@ -13,6 +13,7 @@ import {
   useUpdate,
 } from 'react-admin'
 
+import { PrivateAudio } from '@/components/private-audio'
 import { Input } from '@/components/ui/input'
 import {
   checkApproval,
@@ -22,7 +23,7 @@ import {
   reviewedSnapshot,
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { deleteAudioFromStorage, getAudioPublicUrl, uploadAudioToStorage } from '@/lib/audio-upload'
+import { deleteTake, PublishError, uploadAudioToStorage } from '@/lib/audio-upload'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -181,7 +182,7 @@ function AudioEditForm() {
       await update('audios', { id: record.id, data: payload, previousData: opened ?? record }, { returnPromise: true })
       if (newStoragePath && record.storage_path) {
         try {
-          await deleteAudioFromStorage(record.storage_path)
+          await deleteTake(record.storage_path)
         } catch (err) {
           console.error('Failed to delete old audio from storage:', err)
         }
@@ -192,6 +193,11 @@ function AudioEditForm() {
       redirect('list', 'audios')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
+      if (err instanceof PublishError) {
+        // The row is saved, so the page leaves as it does after a save.
+        redirect('list', 'audios')
+        return
+      }
       setSaving(false)
     }
   }
@@ -205,7 +211,7 @@ function AudioEditForm() {
     <form onSubmit={handleSubmit} className="max-w-md space-y-4 p-6">
       <div>
         <p className="text-muted-foreground text-sm font-medium">Current audio</p>
-        <audio controls src={getAudioPublicUrl(record.storage_path)} className="mt-1 w-full" />
+        <PrivateAudio path={record.storage_path} />
       </div>
 
       <div>

@@ -35,6 +35,11 @@ export function readAudioReview(record: Record<string, unknown>): AudioReviewFie
   }
 }
 
+/** True when the app may play the row: only then may its file be in the public bucket. */
+export function isPlayable(row: Record<string, unknown>): boolean {
+  return row.status === 'approved' && row.source === 'native'
+}
+
 /**
  * The row as it will be stored: trimmed text and lexeme id, kbp_key always derived
  * from kbp_text (never taken from the caller), and no lexeme id on a sentence.

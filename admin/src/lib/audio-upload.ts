@@ -3,7 +3,6 @@ import { supabase } from '@/supabase'
 export interface UploadAudioResult {
   id: string
   storage_path: string
-  url: string
   name: string
   created_at: string
 }
@@ -41,13 +40,46 @@ export async function uploadAudio(
   return res.json()
 }
 
+/** The address the app and the lessons use. Only a playable recording has a file there. */
 export function getAudioPublicUrl(storagePath: string): string {
   const { data } = supabase.storage.from('audios').getPublicUrl(storagePath)
   return data.publicUrl
 }
 
-export async function deleteAudioFromStorage(storagePath: string): Promise<void> {
+/** An address of 1 hour for a recording in the private bucket, for ADMIN only. */
+export async function signedTakeUrl(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('audio-takes').createSignedUrl(storagePath, 3600)
+  if (error) throw new Error(error.message)
+  return data.signedUrl
+}
+
+/** The row is saved as approved, but its file did not reach the public bucket. */
+export class PublishError extends Error {
+  constructor() {
+    super(
+      'Approved, but the file is not published yet, so the app cannot play it. Open the recording and save it again.'
+    )
+  }
+}
+
+/** Copy a recording to the public bucket. The database refuses it unless the row is playable. */
+export async function publishAudio(storagePath: string): Promise<void> {
+  const { error } = await supabase.storage
+    .from('audio-takes')
+    .copy(storagePath, storagePath, { destinationBucket: 'audios' })
+  // A path is never overwritten, so a file that is already there is this recording.
+  if (error && error.statusCode !== '409') throw new Error(error.message)
+}
+
+/** Remove the public copy. An absent file is success. */
+export async function unpublishAudio(storagePath: string): Promise<void> {
   const { error } = await supabase.storage.from('audios').remove([storagePath])
+  if (error) throw new Error(error.message)
+}
+
+/** Delete the recording itself. Remove its public copy first. */
+export async function deleteTake(storagePath: string): Promise<void> {
+  const { error } = await supabase.storage.from('audio-takes').remove([storagePath])
   if (error) throw new Error(error.message)
 }
 
@@ -70,14 +102,14 @@ export function getExtension(blob: Blob, fileName: string): string {
   return 'webm'
 }
 
-/** Upload audio blob to storage only (for replace/edit flow). Returns storage_path. */
+/** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */
 export async function uploadAudioToStorage(
   blob: Blob,
   fileName: string
 ): Promise<{ storagePath: string; mimeType: string }> {
   const ext = getExtension(blob, fileName)
   const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`
-  const { error } = await supabase.storage.from('audios').upload(storagePath, blob, {
+  const { error } = await supabase.storage.from('audio-takes').upload(storagePath, blob, {
     contentType: blob.type || 'audio/webm',
     upsert: false,
   })

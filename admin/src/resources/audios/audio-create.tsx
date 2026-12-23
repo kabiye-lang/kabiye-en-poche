@@ -6,7 +6,7 @@ import { Create, useNotify, useRedirect, useUpdate } from 'react-admin'
 import { Input } from '@/components/ui/input'
 import { checkApproval, DEFAULT_AUDIO_REVIEW } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { uploadAudio } from '@/lib/audio-upload'
+import { PublishError, uploadAudio } from '@/lib/audio-upload'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -115,9 +115,11 @@ export const AudioCreate = () => {
           { returnPromise: true }
         )
       } catch (err) {
-        notify(`Audio uploaded, but review fields were not saved: ${err instanceof Error ? err.message : err}`, {
-          type: 'warning',
-        })
+        const message = err instanceof Error ? err.message : err
+        notify(
+          err instanceof PublishError ? err.message : `Audio uploaded, but review fields were not saved: ${message}`,
+          { type: 'warning' }
+        )
         redirect('list', 'audios')
         return
       }

@@ -1,6 +1,6 @@
 import type { Reviewed } from '@/lib/audio-review'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { DataProvider, Identifier, RaRecord, UpdateResult } from 'react-admin'
+import type { DataProvider, DeleteResult, Identifier, RaRecord, UpdateResult } from 'react-admin'
 
 import { HttpError } from 'react-admin'
 
@@ -10,12 +10,13 @@ import {
   checkApproval,
   duplicateMessage,
   GUARDED_COLUMNS,
+  isPlayable,
   matchesReviewed,
   normaliseAudio,
   reviewedSnapshot,
   sameLookup,
 } from '@/lib/audio-review'
-import { deleteAudioFromStorage } from '@/lib/audio-upload'
+import { deleteTake, publishAudio, PublishError, unpublishAudio } from '@/lib/audio-upload'
 import { readFailure } from '@/lib/read-failure'
 
 import { supabase } from './supabase'
@@ -31,7 +32,9 @@ export const dataProvider: DataProvider = {
   create: async (resource, params) => {
     if (resource !== 'audios') return baseDataProvider.create(resource, params)
     const [data] = await auditedAudioWrites([{ status: 'pending' }], params.data)
-    return baseDataProvider.create(resource, { ...params, data }).catch((err) => rethrowReadable(err))
+    const created = await baseDataProvider.create(resource, { ...params, data }).catch((err) => rethrowReadable(err))
+    if (isPlayable(created.data)) await publishIfPlayable(created.data.id)
+    return created
   },
   update: async (resource, params) => {
     if (resource !== 'audios') return baseDataProvider.update(resource, params)
@@ -42,15 +45,17 @@ export const dataProvider: DataProvider = {
     if (!matchesReviewed(stored, reviewed)) throw new Error(CHANGED_SINCE_OPENED)
     // Only what the editor changed: resending what they merely saw could undo someone else's edit.
     const [data] = await auditedAudioWrites([stored], changedFields(params.data, params.previousData))
-    if (!Object.keys(data).length) return { data: stored } as UpdateResult
-    return { data: await writeAudio(stored.id, data, reviewed) } as UpdateResult
+    if (!Object.keys(data).length) {
+      // Saving an approved recording again is how an admin repeats a publication that failed.
+      if (isPlayable(stored)) await publishIfPlayable(stored.id)
+      return { data: stored } as UpdateResult
+    }
+    return { data: await writeAudio(stored, data, reviewed) } as UpdateResult
   },
   updateMany: async (resource, params) => {
     if (resource !== 'audios') return baseDataProvider.updateMany(resource, params)
     const rows = await storedAudios(params.ids)
-    const missing = params.ids.filter((id) => !rows.some((row) => String(row.id) === String(id)))
-    if (missing.length) throw new Error(`Audio not found: ${missing.join(', ')}. Nothing was saved.`)
-    const names = (part: RaRecord[]) => part.map((r) => `"${r.name ?? r.id}"`).join(', ') || 'none'
+    refuseMissing(params.ids, rows, 'Nothing was saved.')
     // What the reviewer saw of each row, from the list they selected in: { [id]: record }.
     const seen: Record<string, Record<string, unknown> | undefined> = params.meta?.reviewed ?? {}
     const reviewed = rows.map((row) => reviewedSnapshot(seen[String(row.id)], GUARDED_COLUMNS))
@@ -63,43 +68,41 @@ export const dataProvider: DataProvider = {
     // One write per row, so a failure part-way leaves earlier rows saved: say which.
     for (const [i, row] of rows.entries()) {
       try {
-        await writeAudio(row.id, writes[i], reviewed[i])
+        await writeAudio(row, writes[i], reviewed[i])
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
+        // A PublishError comes after the write: that row is saved.
+        const done = err instanceof PublishError ? i + 1 : i
         rethrowReadable(
           err,
-          `Stopped at ${names([row])}: ${message} Saved: ${names(rows.slice(0, i))}. Not saved: ${names(rows.slice(i))}.`
+          `Stopped at ${names([row])}: ${messageOf(err)} Saved: ${names(rows.slice(0, done))}. Not saved: ${names(rows.slice(done))}.`
         )
       }
     }
     return { data: rows.map((row) => row.id) }
   },
   delete: async (resource, params) => {
-    if (resource === 'audios' && params.previousData?.storage_path) {
-      try {
-        await deleteAudioFromStorage(params.previousData.storage_path)
-      } catch (err) {
-        console.error('Failed to delete audio from storage:', err)
-        throw err
-      }
-    }
-    return baseDataProvider.delete(resource, params)
+    if (resource !== 'audios') return baseDataProvider.delete(resource, params)
+    const [stored] = await storedAudios([params.id])
+    if (!stored) throw new Error('Audio not found')
+    await deleteAudio(stored)
+    return { data: stored } as DeleteResult
   },
   deleteMany: async (resource, params) => {
-    if (resource === 'audios' && params.ids?.length) {
-      const ids = params.ids.map(String)
-      const { data: rows } = await supabase.from('audios').select('storage_path').in('id', ids)
-      const paths = (rows ?? []).map((r) => r.storage_path).filter(Boolean)
-      for (const path of paths) {
-        try {
-          await deleteAudioFromStorage(path)
-        } catch (err) {
-          console.error('Failed to delete audio from storage:', err)
-          throw err
-        }
+    if (resource !== 'audios') return baseDataProvider.deleteMany(resource, params)
+    const rows = await storedAudios(params.ids)
+    refuseMissing(params.ids, rows, 'Nothing was deleted.')
+    for (const [i, row] of rows.entries()) {
+      try {
+        await deleteAudio(row)
+      } catch (err) {
+        const done = err instanceof TakeNotDeletedError ? i + 1 : i
+        rethrowReadable(
+          err,
+          `Stopped at ${names([row])}: ${messageOf(err)} Deleted: ${names(rows.slice(0, done))}. Not deleted: ${names(rows.slice(done))}.`
+        )
       }
     }
-    return baseDataProvider.deleteMany(resource, params)
+    return { data: rows.map((row) => row.id) }
   },
 }
 
@@ -117,6 +120,59 @@ async function storedAudios(ids: Identifier[]): Promise<RaRecord[]> {
   return data ?? []
 }
 
+const names = (rows: RaRecord[]) => rows.map((r) => `"${r.name ?? r.id}"`).join(', ') || 'none'
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+function refuseMissing(ids: Identifier[], rows: RaRecord[], outcome: string) {
+  const missing = ids.filter((id) => !rows.some((row) => String(row.id) === String(id)))
+  if (missing.length) throw new Error(`Audio not found: ${missing.join(', ')}. ${outcome}`)
+}
+
+/** Copy the file of a recording to the public bucket when its stored row is playable. */
+async function publishIfPlayable(id: Identifier) {
+  try {
+    const [row] = await storedAudios([id])
+    if (row && isPlayable(row)) await publishAudio(row.storage_path)
+  } catch (err) {
+    console.error('Failed to publish the audio:', err)
+    throw new PublishError()
+  }
+}
+
+/** Put the public copy back after the write that needed it gone failed, then rethrow that failure. */
+async function republishAndRethrow(id: Identifier, err: unknown): Promise<never> {
+  try {
+    await publishIfPlayable(id)
+  } catch (publishErr) {
+    rethrowReadable(err, `${messageOf(err)} ${messageOf(publishErr)}`)
+  }
+  throw err
+}
+
+/** The row is deleted, its private file is not. */
+class TakeNotDeletedError extends Error {}
+
+/**
+ * Delete one recording: the public copy, then the row, then the private file. The private
+ * file goes last, so a row never stays without its recording.
+ */
+async function deleteAudio(stored: RaRecord) {
+  if (isPlayable(stored)) await unpublishAudio(stored.storage_path)
+  try {
+    await baseDataProvider.delete('audios', { id: stored.id, previousData: stored })
+  } catch (err) {
+    await republishAndRethrow(stored.id, err)
+  }
+  try {
+    await deleteTake(stored.storage_path)
+  } catch (err) {
+    console.error('Failed to delete the private file:', err)
+    throw new TakeNotDeletedError(
+      `Deleted, but the private file ${stored.storage_path} is still in the audio-takes bucket. Remove it in the Supabase dashboard.`
+    )
+  }
+}
+
 /** The fields of `data` that differ from what the editor opened. The id never moves. */
 function changedFields(data: Record<string, unknown>, opened: Record<string, unknown> | undefined) {
   const { id: _id, ...fields } = data
@@ -131,7 +187,7 @@ function changedFields(data: Record<string, unknown>, opened: Record<string, unk
  * reviewed columns the editor saw, so a change made after the checks (another admin's
  * approval, a replaced file) is never written over unchecked.
  */
-async function writeAudio(id: Identifier, data: Record<string, unknown>, reviewed: Reviewed) {
+async function updateReviewed(id: Identifier, data: Record<string, unknown>, reviewed: Reviewed) {
   let query = audiosTable().update(data).eq('id', String(id))
   for (const [column, value] of Object.entries(reviewed)) {
     query = value === null ? query.is(column, null) : query.eq(column, value)
@@ -140,6 +196,26 @@ async function writeAudio(id: Identifier, data: Record<string, unknown>, reviewe
   if (error) throw new HttpError(readableWriteError(error), status, error)
   if (!rows?.length) throw new Error(CHANGED_SINCE_OPENED)
   return rows[0] as RaRecord
+}
+
+/**
+ * Write one audio row and keep the public bucket in step with it. The order fails on the
+ * private side: the public copy goes before the row stops being playable, and comes after
+ * the row is playable.
+ */
+async function writeAudio(stored: RaRecord, data: Record<string, unknown>, reviewed: Reviewed) {
+  const next: Record<string, unknown> = { ...stored, ...data }
+  const unpublish = isPlayable(stored) && (!isPlayable(next) || next.storage_path !== stored.storage_path)
+  if (unpublish) await unpublishAudio(stored.storage_path)
+  let saved: RaRecord
+  try {
+    saved = await updateReviewed(stored.id, data, reviewed)
+  } catch (err) {
+    if (unpublish) await republishAndRethrow(stored.id, err)
+    throw err
+  }
+  if (isPlayable(saved)) await publishIfPlayable(saved.id)
+  return saved
 }
 
 const DERIVED_COLUMNS = ['kbp_text', 'kbp_key', 'lexeme_id'] as const

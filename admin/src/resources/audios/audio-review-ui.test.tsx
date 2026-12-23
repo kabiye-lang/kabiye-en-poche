@@ -22,7 +22,13 @@ vi.mock('@/supabase', () => {
   return {
     supabase: {
       from: () => builder,
-      storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files/${path}` } }) }) },
+      storage: {
+        from: () => ({
+          createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://files/${path}` }, error: null }),
+          copy: async () => ({ data: {}, error: null }),
+          remove: async () => ({ data: [], error: null }),
+        }),
+      },
     },
   }
 })
