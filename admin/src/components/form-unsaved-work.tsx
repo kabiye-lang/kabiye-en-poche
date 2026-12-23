@@ -33,7 +33,9 @@ export function FormUnsavedWork() {
     async (resource, params, next) => {
       flushSync(() => setRunning(true))
       try {
-        const discardOtherWork = otherWork()
+        // Null after the form has left: a save that waited offline runs then, and the other
+        // work belongs to the page that is open now.
+        const discardOtherWork = form.current ? otherWork() : null
         if (
           discardOtherWork &&
           !window.confirm('You have a recording that is not uploaded. Save this page and lose it?')
@@ -49,7 +51,7 @@ export function FormUnsavedWork() {
         throw err
       }
     },
-    [otherWork, release]
+    [form, otherWork, release]
   )
   useRegisterMutationMiddleware(guardSave)
 

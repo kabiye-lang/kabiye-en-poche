@@ -6,7 +6,7 @@ import { Admin, memoryStore, Resource } from 'react-admin'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 
-import { QueryClient } from '@tanstack/react-query'
+import { onlineManager, QueryClient } from '@tanstack/react-query'
 import polyglotI18nProvider from 'ra-i18n-polyglot'
 import englishMessages from 'ra-language-english'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,6 +50,7 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   root = null
   document.body.innerHTML = ''
+  onlineManager.setOnline(true)
   vi.unstubAllGlobals()
 })
 
@@ -253,14 +254,13 @@ describe('leaving a page with unsaved work', () => {
   })
 
   it('asks when a section is saved while a recording waits in its picker', async () => {
+    const update = vi.fn(async (_: string, { data }: { data: object }) => ({ data: { ...data, id: 's1' } }))
     const router = await renderAdmin('/lesson_contents/s1', {
       ...lessonLists,
       getOne: async (resource: string) => ({
         data: resource === 'lessons' ? lesson : { id: 's1', ...section },
       }),
-      update: async (_: string, { data }: { data: object }) => ({
-        data: { ...data, id: 's1' },
-      }),
+      update,
     })
     const title = await field('input[name="title_fr"]')
     await waitFor(() => title.value === 'Bonjour', 'the record')
@@ -272,14 +272,20 @@ describe('leaving a page with unsaved work', () => {
       'a question or the lesson'
     )
 
-    expect(confirm).toHaveBeenCalled()
+    await settle()
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(update).not.toHaveBeenCalled()
   })
 
-  it('stores a new section once, when "no" keeps the page for a recording in its picker', async () => {
+  it('stores nothing after "no" to a recording in its picker, and the new section once after "yes"', async () => {
     const create = vi.fn(async (_: string, { data }: { data: object }) => ({
       data: { ...data, id: 's2' },
     }))
-    await renderAdmin({ pathname: '/lesson_contents/create', state: { record: section } }, { ...lessonLists, create })
+    const router = await renderAdmin(
+      { pathname: '/lesson_contents/create', state: { record: section } },
+      { ...lessonLists, create }
+    )
     const title = await field('input[name="title_fr"]')
     await waitFor(() => title.value === 'Bonjour', 'the prefilled section')
     await recordInPicker()
@@ -287,10 +293,60 @@ describe('leaving a page with unsaved work', () => {
     await click('button', 'Save')
     await waitFor(() => confirm.mock.calls.length > 0, 'the question about the recording')
     await settle()
+    expect(create).not.toHaveBeenCalled()
+
+    confirm.mockReturnValue(true)
+    await click('button', 'Save')
+    await waitFor(() => router.state.location.pathname === '/lessons/l1', 'the lesson')
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks nothing after a save that succeeds', async () => {
+    const create = vi.fn(async (_: string, { data }: { data: object }) => ({ data: { ...data, id: 's2' } }))
+    const router = await renderAdmin(
+      { pathname: '/lesson_contents/create', state: { record: section } },
+      { ...lessonLists, create }
+    )
+    const title = await field('input[name="title_fr"]')
+    await waitFor(() => title.value === 'Bonjour', 'the prefilled section')
+    await type(title, 'Salut')
+    await click('button', 'Save')
+    await waitFor(() => confirm.mock.calls.length > 0 || router.state.location.pathname === '/lessons/l1', 'the lesson')
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/lessons/l1')
+  })
+
+  it('lets a save that waited offline finish without touching the work of the next page', async () => {
+    const update = vi.fn(async () => ({ data: { id: 't1', name: 'Thanks' } }))
+    const router = await renderAdmin('/topics/t1', {
+      getOne: async () => ({ data: { id: 't1', name: 'Greetings' } }),
+      update,
+    })
+    const name = await field('input[name="name"]')
+    await waitFor(() => name.value === 'Greetings', 'the record')
+    await type(name, 'Thanks')
+    onlineManager.setOnline(false)
     await click('button', 'Save')
     await settle()
+    confirm.mockReturnValue(true)
+    await act(async () => router.navigate('/audios/create'))
+    await type(await field('input[placeholder="Audio name"]'), 'A new take')
+    expect(update).not.toHaveBeenCalled()
 
-    // Once, or not at all when the question comes before the save.
-    expect(create.mock.calls.length).toBeLessThanOrEqual(1)
+    confirm.mockClear()
+    confirm.mockReturnValue(false)
+    await act(async () => onlineManager.setOnline(true))
+    await waitFor(() => confirm.mock.calls.length > 0, 'a question')
+    await settle()
+
+    // The one question is about leaving the new page: the late save redirects to its list.
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(confirm.mock.calls).toEqual([[expect.stringContaining('Leave this page')]])
+    expect(router.state.location.pathname).toBe('/audios/create')
+    expect((await field('input[placeholder="Audio name"]')).value).toBe('A new take')
   })
 })

@@ -50,7 +50,7 @@ export const discardAfterDelete
 - Dirty test: `Object.keys(useFormState().dirtyFields).length > 0`, as in React-admin's own `useWarnWhenUnsavedChanges`. `isDirty` can be true on an untouched form. A field that still holds the value prefilled by the link (`useRecordFromLocation`) does not count: "Create" on a lesson prefills `lesson_id`, and an untouched new activity asked.
 - It registers a mutation middleware with `useRegisterMutationMiddleware` from `ra-core`. In this order:
   1. Lock the form with `useSaveLock`. The lock is also on while React-admin's `saving` is true, which covers a save that waits for the network.
-  2. When other work is pending (a recording in a picker), ask `You have a recording that is not uploaded. Save this page and lose it?`. No: do not call `next()`, and throw `Nothing was saved. Upload or remove the recording first.`
+  2. When other work is pending (a recording in a picker), ask `You have a recording that is not uploaded. Save this page and lose it?`. No: do not call `next()`, and throw `Nothing was saved. Upload or remove the recording first.` Ask only while the form is on the page: a save that waited offline can run after it has left, and the other work then belongs to the next page.
   3. `await next(resource, params)`.
   4. After a success, take that other work and the form off the list. Nothing asks before the redirect, and the form stays locked until the page leaves.
 - A save that throws takes nothing off the list and unlocks the form. The menu and Back work during a save, and they ask.
