@@ -209,6 +209,26 @@ describe('leaving a page with unsaved work', () => {
     expect(router.state.location.pathname).toBe('/topics')
   })
 
+  it('asks nothing after a section is deleted, although its text was changed', async () => {
+    const router = await renderAdmin('/lesson_contents/s1', {
+      ...lessonLists,
+      getOne: async (resource: string) => ({ data: resource === 'lessons' ? lesson : { id: 's1', ...section } }),
+      delete: async () => ({ data: { id: 's1' } }),
+    })
+    const title = await field('input[name="title_fr"]')
+    await waitFor(() => title.value === 'Bonjour', 'the record')
+    await type(title, 'Salut')
+    await click('button', 'Delete')
+    await click('button', 'Confirm')
+    await waitFor(
+      () => confirm.mock.calls.length > 0 || router.state.location.pathname !== '/lesson_contents/s1',
+      'a question or the lesson'
+    )
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/lessons/l1/1')
+  })
+
   it('asks nothing on an untouched activity opened from its lesson', async () => {
     const lesson = { id: 'l1', title_en: 'Greetings' }
     const router = await renderAdmin(

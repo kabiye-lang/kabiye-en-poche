@@ -811,6 +811,15 @@ describe('the delete of a lesson that the database refuses', () => {
     })
   })
 
+  it('says that other content uses the lesson when it has no section and no activity', async () => {
+    db.tables.lesson_contents = [{ id: 's2', lesson_id: 'other' }]
+    db.tables.lesson_activities = []
+    await expect(deleteLesson()).rejects.toMatchObject({
+      message: 'This lesson is still used by other content. Delete that first.',
+      status: 409,
+    })
+  })
+
   it('passes an error with another code through unchanged', async () => {
     db.deleteError = refusal('42501')
     await expect(deleteLesson()).rejects.toBe(db.deleteError)
