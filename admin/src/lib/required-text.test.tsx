@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // The audio inputs import the client, which needs credentials. No test here makes a query.
 vi.mock('@/supabase', () => ({ supabase: {} }))
 // The editor imports a style sheet, which Node cannot load. Like the real one, it reports no blur.
-vi.mock('@uiw/react-md-editor', () => ({
+vi.mock('@uiw/react-md-editor/nohighlight', () => ({
   default: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
     <textarea data-editor value={value} onChange={(event) => onChange(event.target.value)} />
   ),
