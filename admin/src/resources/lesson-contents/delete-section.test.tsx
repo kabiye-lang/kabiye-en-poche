@@ -14,7 +14,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 // The audio inputs import the client, which needs credentials. No test here makes a query.
 vi.mock('@/supabase', () => ({ supabase: {} }))
 // The editor imports a style sheet, which Node cannot load.
-vi.mock('@uiw/react-md-editor', () => ({ default: () => null }))
+vi.mock('@uiw/react-md-editor/nohighlight', () => ({ default: () => null }))
 
 const { LessonActivityEdit } = await import('@/resources/lesson-activities/lesson-activity-edit')
 const { LessonContentEdit } = await import('@/resources/lesson-contents/lesson-content-edit')
