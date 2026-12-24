@@ -23,7 +23,7 @@ export function SessionEnded() {
       role="alert"
       className="sticky top-16 z-40 mt-2 flex flex-wrap items-center gap-4 rounded-md border border-red-700 bg-white p-4 text-sm"
     >
-      <p>Your session has ended. Nothing was saved. Copy your text before you sign in again.</p>
+      <p>Your session has ended and your changes are not saved. Copy your text before you sign in again.</p>
       <Button type="button" variant="outline" size="sm" onClick={() => confirmLeave() && void logout()}>
         Sign in again
       </Button>

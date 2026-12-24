@@ -11,3 +11,5 @@ Spec: `docs/specs/SPEC-admin-true-messages.md`
 - `ReferenceManyField` in `lesson-edit.tsx` no longer retries three times before it shows the error. The other lists do not retry either.
 - Open: a failed load of page 2 or later of a list. React-admin goes back to page 1 by itself (`useListController`).
 - Open: the browser check of 1, 2, 4 and 5, by the coordinator.
+- 2026-12-24, fix round after the diff review. When the audio is uploaded but the save of the review fields fails, the create page keeps the draft, and the next save writes only to the row of that upload. A 401 on a page that saves by hand signs the user out also when nothing is unsaved.
+- Open: when the answer to that save is lost but the row was changed, the next save is refused with "This recording changed since you opened it." The check cannot tell the editor's own change from another person's.

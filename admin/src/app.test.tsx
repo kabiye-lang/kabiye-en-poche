@@ -206,7 +206,7 @@ describe('a save that the server refuses', () => {
   it('keeps the text after a 401 until the editor signs in again', async () => {
     answers['PATCH /rest/v1/topics'] = () => json({ message: 'JWT expired' }, 401)
     await saveTopic()
-    await see('Your session has ended. Nothing was saved. Copy your text')
+    await see('Your session has ended and your changes are not saved. Copy your text before you sign in again.')
     localStorage.removeItem('sb-server-auth-token')
     // Back to the tab: React-admin checks the sign-in again.
     await act(async () => window.dispatchEvent(new Event('visibilitychange')))
@@ -277,6 +277,116 @@ it('refuses a save at once when offline, and sends nothing later', async () => {
   expect(requests.filter(({ route }) => route.startsWith('PATCH'))).toEqual([])
 })
 
+/** Opens the create page of the audios, chooses a file and types a tag. */
+async function fillAudioCreate() {
+  await open('/audios/create')
+  await click('button', 'Upload file')
+  const file = await waitFor(() => document.querySelector<HTMLInputElement>('input[type="file"]'), 'the file field')
+  // jsdom's own Blob cannot be read.
+  const slice = () => new Response('RIFF\x24\0\0\0WAVEfmt ')
+  const wav = Object.assign(new File(['x'], 'take.wav'), { slice })
+  Object.defineProperty(file, 'files', { value: [wav] })
+  await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })))
+  document.querySelector('input[placeholder^="Comma-separated"]')?.setAttribute('name', 'tags')
+  await type('tags', 'test')
+}
+
+describe('an upload whose review fields are not saved', () => {
+  const sent = (route: string) => requests.filter((request) => request.route === route)
+  const choose = async (label: string, value: string) => {
+    const select = (await byText('label', label)).parentElement?.querySelector('select') as HTMLSelectElement
+    await act(async () => {
+      select.value = value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    return select
+  }
+
+  beforeEach(() => {
+    const row = { id: 'a1', storage_path: 'a1.wav', name: 'take.wav' }
+    tables.audios = [{ ...row, description: null, tags: ['test'], source: 'native', status: 'pending', kind: null }]
+    answers['POST /functions/v1/upload-audio'] = () => json(row)
+  })
+
+  it('keeps the page and the draft after a 401', async () => {
+    answers['PATCH /rest/v1/audios'] = () => json({ message: 'JWT expired' }, 401)
+    await fillAudioCreate()
+    const kind = await choose('Kind', 'word')
+    await click('button', 'Create')
+    await see('Audio uploaded, but')
+    await settle()
+    expect(location.pathname).toBe('/audios/create')
+    expect(kind.isConnected && kind.value).toBe('word')
+    await see('Your session has ended and your changes are not saved.')
+    expect(shown('Nothing was saved')).toBe(false)
+
+    confirm.mockReturnValue(false)
+    await click('button', 'Sign in again')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(kind.isConnected && kind.value).toBe('word')
+  })
+
+  it('saves to the same row next time, with a name changed meanwhile, and uploads nothing again', async () => {
+    answers['PATCH /rest/v1/audios'] = () => json({ message: 'boom' }, 500)
+    await fillAudioCreate()
+    await choose('Kind', 'word')
+    await click('button', 'Create')
+    await see('Audio uploaded, but')
+    await byText('button', 'Save')
+    expect(document.querySelector('input[type="file"]')?.matches(':disabled')).toBe(true)
+
+    delete answers['PATCH /rest/v1/audios']
+    document.querySelector('input[placeholder="Audio name"]')?.setAttribute('name', 'name')
+    await type('name', 'new name')
+    await click('button', 'Save')
+    await waitFor(() => location.pathname === '/audios', 'the list')
+    expect(sent('POST /functions/v1/upload-audio')).toHaveLength(1)
+    const [first, second] = sent('PATCH /rest/v1/audios')
+    expect(first.body).not.toHaveProperty('name')
+    expect(second.body).toEqual({ ...(first.body as Row), name: 'new name' })
+    expect(second.url.searchParams.get('id')).toBe('eq.a1')
+    expect(second.url.searchParams.get('status')).toBe('eq.pending')
+  })
+
+  it('does not say that nothing was saved when the network drops after the upload', async () => {
+    answers['POST /functions/v1/upload-audio'] = async () => {
+      await setOnline(false)
+      return json({ id: 'a1', storage_path: 'a1.wav', name: 'take.wav' })
+    }
+    await fillAudioCreate()
+    await choose('Kind', 'word')
+    await click('button', 'Create')
+    await see('failed: You are offline.')
+    expect(shown('Nothing was saved')).toBe(false)
+    expect(location.pathname).toBe('/audios/create')
+  })
+})
+
+// Approved: the page's own check fails. Pending: the write fails, in the data provider.
+it.each(['approved', 'pending'])('signs out once when saving an untouched %s recording gets a 401', async (status) => {
+  tables.audios = [
+    {
+      id: 'a1',
+      name: 'keɖe',
+      tags: ['test'],
+      storage_path: 'a1.wav',
+      kind: 'sentence',
+      kbp_text: 'Lɩm keɖe.',
+      kbp_key: 'lɩm keɖe',
+      source: 'native',
+      status,
+    },
+  ]
+  await open('/audios/a1')
+  await waitFor(() => document.querySelector<HTMLInputElement>('input[placeholder="keɖe"]')?.value, 'the recording')
+  answers['GET /rest/v1/audios'] = () => json({ message: 'JWT expired' }, 401)
+  await click('button', 'Save')
+  await waitFor(() => location.pathname === '/login', 'the sign-in page')
+  await settle()
+  expect(shown('Your session has ended. Sign in again.')).toBe(true)
+  expect(requests.filter(({ route }) => route.endsWith('/auth/v1/logout'))).toHaveLength(1)
+})
+
 describe('a save that ends after the editor has left', () => {
   it('leaves the editor on another record of the same resource', async () => {
     const { response, answer } = later()
@@ -301,17 +411,7 @@ describe('a save that ends after the editor has left', () => {
     const { response, answer } = later()
     answers['POST /functions/v1/upload-audio'] = () => response
     tables.audios = [{ id: 'a1', storage_path: 'a1.wav', source: 'native', status: 'pending', kind: null }]
-    await open('/audios/create')
-    await click('button', 'Upload file')
-    const file = await waitFor(() => document.querySelector<HTMLInputElement>('input[type="file"]'), 'the file field')
-    // jsdom's own Blob cannot be read.
-    const slice = () => new Response('RIFF\x24\0\0\0WAVEfmt ')
-    const wav = Object.assign(new File(['x'], 'take.wav'), { slice })
-    Object.defineProperty(file, 'files', { value: [wav] })
-    await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })))
-    const tags = document.querySelector<HTMLInputElement>('input[placeholder^="Comma-separated"]')
-    tags?.setAttribute('name', 'tags')
-    await type('tags', 'test')
+    await fillAudioCreate()
     await click('button', 'Create')
     await waitFor(() => requests.some(({ route }) => route.endsWith('upload-audio')), 'the upload')
     await click('a', 'Topics')

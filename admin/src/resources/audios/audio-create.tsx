@@ -17,6 +17,12 @@ import { AudioReviewFieldsInput } from './audio-review-fields'
 
 type InputMode = 'upload' | 'record'
 
+/** The row that the upload created, as stored, and the name that was typed for it. */
+interface Uploaded {
+  row: { id: string; storage_path: string; name: string; description: string | null; tags: string[] }
+  typedName: string
+}
+
 export const AudioCreate = () => {
   const notify = useNotify()
   const redirect = useRedirect()
@@ -33,6 +39,8 @@ export const AudioCreate = () => {
   const [tags, setTags] = useState('')
   const [review, setReview] = useState<AudioReviewFields>(DEFAULT_AUDIO_REVIEW)
   const [uploading, setUploading] = useState(false)
+  // Set when the upload worked: from then on, a save only updates this row.
+  const [uploaded, setUploaded] = useState<Uploaded | null>(null)
   const submitting = useRef(false)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -106,35 +114,61 @@ export const AudioCreate = () => {
       assertAudioSize(blobToUpload)
       const blocker =
         review.status === 'approved'
-          ? await checkApproval({ ...review }).catch((err: unknown) => saveFailure(err, false))
+          ? await checkApproval({ id: uploaded?.row.id, ...review }).catch((err: unknown) => saveFailure(err, false))
           : null
       if (blocker) {
         notify(blocker, { type: 'warning' })
         return
       }
-      const created = await uploadAudio(blobToUpload, {
-        name: fileName || `audio-${Date.now()}`,
-        description: description.trim() || undefined,
-        tags: tagsArr,
-      })
+      const typedName = name.trim()
+      const typedDescription = description.trim() || null
+      let current = uploaded
+      if (!current) {
+        const {
+          id,
+          storage_path,
+          name: storedName,
+        } = await uploadAudio(blobToUpload, {
+          name: fileName || `audio-${Date.now()}`,
+          description: typedDescription ?? undefined,
+          tags: tagsArr,
+        })
+        current = {
+          row: { id, storage_path, name: storedName, description: typedDescription, tags: tagsArr },
+          typedName,
+        }
+        setUploaded(current)
+      }
+      const { row } = current
       // The upload function writes only the base columns: save the review fields after it.
       try {
         await update(
           'audios',
           // What this editor reviewed: the file just uploaded, on a row the upload function
-          // created with only base columns, so the review columns hold their defaults.
+          // created with only base columns, so the review columns hold their defaults. The data
+          // provider sends only what differs from it, so also a name, description or tags changed
+          // after a save that failed.
           {
-            id: created.id,
-            data: review,
-            previousData: { id: created.id, storage_path: created.storage_path, source: 'native', status: 'pending' },
+            id: row.id,
+            data: {
+              ...review,
+              name: typedName && typedName !== current.typedName ? typedName : row.name,
+              description: typedDescription,
+              tags: tagsArr,
+            },
+            previousData: { ...row, source: 'native', status: 'pending' },
           },
           { returnPromise: true }
         )
       } catch (err) {
         const message = saveFailure(err)
-        notify(err instanceof PublishError ? message : `Audio uploaded, but review fields were not saved: ${message}`, {
-          type: 'warning',
-        })
+        if (!(err instanceof PublishError)) {
+          // The draft stays, and the next save writes it to the same row.
+          const reason = message.replace(' Nothing was saved.', '')
+          notify(`Audio uploaded, but saving the review fields failed: ${reason}`, { type: 'warning' })
+          return
+        }
+        notify(message, { type: 'warning' })
         leaving = true
         release()
         if (mounted.current) redirect('list', 'audios')
@@ -164,7 +198,8 @@ export const AudioCreate = () => {
     <Create>
       <form onSubmit={handleSubmit} className="max-w-md space-y-4 p-6">
         <div ref={fields} className="space-y-4">
-          <div>
+          <fieldset disabled={uploaded !== null} className="min-w-0 disabled:opacity-60">
+            {uploaded && <p className="mb-2 text-sm">The audio is uploaded. Save again to add the other fields.</p>}
             <div className="mb-2 flex gap-4">
               <button
                 type="button"
@@ -233,7 +268,7 @@ export const AudioCreate = () => {
                 )}
               </div>
             )}
-          </div>
+          </fieldset>
           <div>
             <label className="text-sm font-medium">Name *</label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Audio name" className="mt-1" />
@@ -265,7 +300,7 @@ export const AudioCreate = () => {
             disabled={uploading || !hasAudio || !tags.trim()}
             className="bg-primary rounded px-4 py-2 text-white disabled:opacity-50"
           >
-            {uploading ? 'Uploading...' : 'Create'}
+            {uploaded ? (uploading ? 'Saving...' : 'Save') : uploading ? 'Uploading...' : 'Create'}
           </button>
           <button type="button" onClick={() => redirect('list', 'audios')} className="rounded border px-4 py-2">
             Cancel

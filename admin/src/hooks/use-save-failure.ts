@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useAuthProvider } from 'react-admin'
 
+import { setSessionEnded } from '@/hooks/use-session-ended'
 import { errorMessage } from '@/lib/error-message'
 
 /**
@@ -11,7 +12,9 @@ export function useSaveFailure() {
   const authProvider = useAuthProvider()
   return useCallback(
     (err: unknown, write = true) => {
-      authProvider?.checkError(err).catch(() => {})
+      // `checkError` refuses an ended session with no unsaved work. `SessionEnded` then signs out, once,
+      // also when the data provider has reported this failure already.
+      authProvider?.checkError(err).catch(() => setSessionEnded(true))
       return errorMessage(err, write)
     },
     [authProvider]
