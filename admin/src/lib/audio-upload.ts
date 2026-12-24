@@ -10,6 +10,23 @@ export function assertAudioSize(blob: Blob): void {
   throw new Error(`The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved.`)
 }
 
+/**
+ * Read what a file holds from its first bytes. A typed name says nothing about the bytes, and
+ * the reported type can be unknown (audio/x-m4a) or refused by the buckets (video/webm).
+ */
+async function readAudioFormat(blob: Blob): Promise<{ extension: string; type: string }> {
+  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
+  const text = String.fromCharCode(...bytes)
+  if (text.startsWith('\x1a\x45\xdf\xa3')) return { extension: 'webm', type: 'audio/webm' }
+  if (text.startsWith('ftyp', 4)) return { extension: 'm4a', type: 'audio/mp4' }
+  if (text.startsWith('RIFF') && text.startsWith('WAVE', 8)) return { extension: 'wav', type: 'audio/wav' }
+  if (text.startsWith('OggS')) return { extension: 'ogg', type: 'audio/ogg' }
+  // An MPEG frame of Layer III: the layer keeps out raw AAC (FF F1) and UTF-16 text (FF FE).
+  const isMp3Frame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && (bytes[1] & 0x06) === 0x02
+  if (text.startsWith('ID3') || isMp3Frame) return { extension: 'mp3', type: 'audio/mpeg' }
+  throw new Error('This file type is not supported. Use an M4A, MP3, WAV, WebM or OGG file.')
+}
+
 export interface UploadAudioResult {
   id: string
   storage_path: string
@@ -28,8 +45,10 @@ export async function uploadAudio(
     throw new Error('Not authenticated')
   }
 
+  const { extension, type } = await readAudioFormat(file)
   const formData = new FormData()
-  formData.append('audio', file, metadata.name || `audio-${Date.now()}.webm`)
+  // The function takes the extension from this name, and the type from the blob.
+  formData.append('audio', new Blob([file], { type }), `audio.${extension}`)
   formData.append('name', metadata.name || 'Untitled')
   if (metadata.description) formData.append('description', metadata.description)
   formData.append('tags', metadata.tags.join(', '))
@@ -113,13 +132,10 @@ export async function deleteTake(storagePath: string): Promise<void> {
 const AUDIO_EXTENSIONS = ['webm', 'wav', 'mp3', 'm4a', 'ogg', 'oga'] as const
 
 /**
- * Pick the storage file extension for an uploaded blob: trust the filename when it
- * carries a known audio extension, otherwise sniff the MIME type, otherwise webm.
- * Exported for tests.
+ * Pick the extension for the name of a recording from the type its recorder reports,
+ * otherwise webm. The stored file gets its extension from its bytes. Exported for tests.
  */
-export function getExtension(blob: Blob, fileName: string): string {
-  const extFromName = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() : null
-  if (extFromName && AUDIO_EXTENSIONS.includes(extFromName as (typeof AUDIO_EXTENSIONS)[number])) return extFromName
+export function getExtension(blob: Blob): string {
   const mime = (blob.type || '').toLowerCase()
   if (mime.includes('webm')) return 'webm'
   if (mime.includes('wav') || mime.includes('wave')) return 'wav'
@@ -137,20 +153,17 @@ const AUDIO_EXTENSION_SUFFIX = new RegExp(`\\.(${AUDIO_EXTENSIONS.join('|')})$`,
  */
 export function recordingFileName(name: string, blob: Blob): string {
   const base = name.trim().replace(AUDIO_EXTENSION_SUFFIX, '')
-  return `${base || `audio-${Date.now()}`}.${getExtension(blob, '')}`
+  return `${base || `audio-${Date.now()}`}.${getExtension(blob)}`
 }
 
 /** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */
-export async function uploadAudioToStorage(
-  blob: Blob,
-  fileName: string
-): Promise<{ storagePath: string; mimeType: string }> {
-  const ext = getExtension(blob, fileName)
-  const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`
-  const { error } = await supabase.storage.from('audio-takes').upload(storagePath, blob, {
-    contentType: blob.type || 'audio/webm',
+export async function uploadAudioToStorage(blob: Blob): Promise<{ storagePath: string; mimeType: string }> {
+  const { extension, type } = await readAudioFormat(blob)
+  const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
+  // For a Blob, storage-js sends the type of the Blob and ignores contentType.
+  const { error } = await supabase.storage.from('audio-takes').upload(storagePath, new Blob([blob], { type }), {
     upsert: false,
   })
   if (error) throw new Error(error.message)
-  return { storagePath, mimeType: blob.type || 'audio/webm' }
+  return { storagePath, mimeType: type }
 }
