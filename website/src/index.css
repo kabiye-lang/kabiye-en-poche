@@ -5,7 +5,8 @@
 /* Laterite: red earth of Kara, bone paper, ink. Kept in step with
    mobile/src/global.css -- the app and the site are one product. */
 @theme {
-  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  /* "Kabiye Letters" holds only ɖ ɛ ɣ ɩ ŋ ɔ ʋ ñ and their capitals: kabiye-letters.css. */
+  --font-sans: "Kabiye Letters", "Bricolage Grotesque Variable", system-ui, sans-serif;
   /* Kabiyè is always Andika: Bricolage cannot draw ɖ ɛ ɣ ɩ ɔ ʋ and their capitals,
      so a Kabiyè word set in it comes out half in the browser's fallback. */
   --font-kabiye: "Andika", "Bricolage Grotesque Variable", system-ui, sans-serif;
@@ -55,10 +56,12 @@
 
 html {
   scroll-behavior: smooth;
+  /* The height of the sticky header, for anchors and for keyboard focus. */
+  scroll-padding-top: 5rem;
 }
 
 body {
-  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: var(--color-text-dark);
   background: var(--color-bg-grey);
 }
