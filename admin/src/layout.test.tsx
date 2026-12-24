@@ -6,10 +6,12 @@ import { Admin, memoryStore, Resource, useAuthenticated } from 'react-admin'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import polyglotI18nProvider from 'ra-i18n-polyglot'
 import englishMessages from 'ra-language-english'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 
 vi.mock('@/components/header', () => ({ default: () => null }))
 
@@ -59,7 +61,7 @@ const UnitList = () => {
   return <p>unit list</p>
 }
 
-async function renderAdmin(authProvider: AuthProvider, path = '/') {
+async function renderAdmin(authProvider: AuthProvider, path = '/', dashboard = Dashboard) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -70,7 +72,7 @@ async function renderAdmin(authProvider: AuthProvider, path = '/') {
           dataProvider={{} as DataProvider}
           authProvider={authProvider}
           layout={Layout}
-          dashboard={Dashboard}
+          dashboard={dashboard}
           loginPage={() => <p>login page</p>}
           queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
           store={memoryStore()}
@@ -131,5 +133,25 @@ describe('Layout role check', () => {
     await renderAdmin(fakeAuth({ app_metadata: { user_role: 'ADMIN' } }, 'empty'))
     await waitForText('Could not check your access')
     expect(document.body.textContent).not.toContain('dashboard')
+  })
+
+  // After the session ended, ra-supabase reads no role, and the layout took the form away.
+  it.each([
+    ['keeps the page', undefined, 'dashboard'],
+    ['signs out an account that lost the role', {}, 'login page'],
+  ])('%s when the role is read again while there is unsaved work', async (_label, role, shown) => {
+    let queryClient: QueryClient | undefined
+    const auth = fakeAuth({ app_metadata: { user_role: 'ADMIN' } })
+    await renderAdmin(auth, '/', () => {
+      queryClient = useQueryClient()
+      useUnsavedWork(true)
+      return <p>dashboard</p>
+    })
+    await waitForText('dashboard')
+
+    auth.getPermissions.mockResolvedValue(role)
+    await act(async () => queryClient?.invalidateQueries({ queryKey: ['auth', 'getPermissions'] }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await waitForText(shown)
   })
 })
