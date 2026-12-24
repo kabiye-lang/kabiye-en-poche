@@ -1,0 +1,33 @@
+/* The eight Kabiyè letters no French keyboard has, in both cases. Bricolage draws only two
+   of them, ŋ and ñ. First in every font list, this family takes only these characters, so interface copy
+   can name a letter (ɖ, ɛ, ŋ...) without a wrapper. The files are Andika's own: Ñ ñ sit in
+   its `latin` subset, the others in `latin-ext`. Imported from main.tsx, see the note there. */
+@font-face {
+  font-family: "Kabiye Letters";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/andika/files/andika-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+00D1, U+00F1;
+}
+@font-face {
+  font-family: "Kabiye Letters";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/andika/files/andika-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+00D1, U+00F1;
+}
+/* Ŋŋ Ɔ Ɖ Ɛ Ɣ Ɩ Ʋ ɔ ɖ ɛ ɣ ɩ ʋ */
+@font-face {
+  font-family: "Kabiye Letters";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/andika/files/andika-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+014A-014B, U+0186, U+0189, U+0190, U+0194, U+0196, U+01B2, U+0254, U+0256, U+025B, U+0263, U+0269, U+028B;
+}
+@font-face {
+  font-family: "Kabiye Letters";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/andika/files/andika-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+014A-014B, U+0186, U+0189, U+0190, U+0194, U+0196, U+01B2, U+0254, U+0256, U+025B, U+0263, U+0269, U+028B;
+}
