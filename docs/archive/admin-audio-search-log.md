@@ -1,6 +1,6 @@
 # Run notes: admin-audio-search
 
-Spec: `docs/specs/SPEC-admin-audio-search.md`
+Spec: `docs/archive/SPEC-admin-audio-search.md`
 
 - 2026-12-23, build: all of the spec. The regression tests for B4, B5 and R7 fail on the base (B4 because the module does not exist there) and pass after the fix. Commits 85c958e (tests), c6e89e6 (fix).
 - 2026-12-23, old stored filter `{ name: … }`: when it matched a recording, the list showed only that row and no "Clear filters". `getList` for `audios` now drops the key. The spec says so.

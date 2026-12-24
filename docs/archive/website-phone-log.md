@@ -1,6 +1,6 @@
 # Run notes: website-phone
 
-Spec: `docs/specs/SPEC-website-phone.md`
+Spec: `docs/archive/SPEC-website-phone.md`
 
 - 2026-12-24, build: all six faults were still in the base, and all six are fixed. `check:phone` fails 6 of 6 on the base (11 s) and passes 6 of 6 on the branch (17 s), in Chromium at 375, 768 and 1280 px, in French and English.
 - 2026-12-24, font sizes at the default text size, base against branch: no difference except in the elements this spec adds or rewrites.

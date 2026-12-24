@@ -1,6 +1,6 @@
 # Run notes: admin-required-text
 
-Spec: `docs/specs/SPEC-admin-required-text.md`
+Spec: `docs/archive/SPEC-admin-required-text.md`
 
 - 2026-12-23, build: all of the spec, 2 regression tests. Both fail on the base. Commits b14e9d3 (tests), dddec9a (fix).
 - 2026-12-23, browser checks in Chromium on the shared local stack: 115 checks pass. Spaces only are refused on the 7 create and 7 edit forms, and a normal row is created on each. All test rows are deleted.

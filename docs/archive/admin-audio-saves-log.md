@@ -1,6 +1,6 @@
 # Run notes: admin-audio-saves
 
-Spec: `docs/specs/SPEC-admin-audio-saves.md`
+Spec: `docs/archive/SPEC-admin-audio-saves.md`
 
 - 2026-12-23, build: all of the spec, 14 new tests, each failing on the base. Commit 46083e9.
 - 2026-12-23, browser checks on a separate local stack, because the shared one has no `audio-takes` bucket. A double click on Create (Approved) makes one row, one private file and its public copy. Enter in the picker and in the dictionary search saves nothing. In Playwright's WebKit, untrimmed recordings are stored as `.m4a` and the show page plays them. Only the microphone was faked. Failed uploads, an 11 MB file, a refused approval, a failed row update, a trim error and a failed publication leave the edit page in the right state.

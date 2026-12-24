@@ -1,7 +1,7 @@
 # SPEC: the kabiye admin keeps typed text and tells the truth when something fails
 
 Admin only (`admin/`). No migration, no change to who may do what.
-Evidence: `/Users/mrk/devs/_audits/2026-12-22/kabiye-en-poche/` `K-G3.md` 2, 3, 4, 5, 8, 9; `K-G4.md` 9, 10, 11, 13, 15, 16; `K-B8.md` 12, 13; FOLLOWUPS.md ("Admin deletes", "Letter ID field").
+Evidence: the local audit folder `K-G3.md` 2, 3, 4, 5, 8, 9; `K-G4.md` 9, 10, 11, 13, 15, 16; `K-B8.md` 12, 13; FOLLOWUPS.md ("Admin deletes", "Letter ID field").
 
 ## Faults and fixes
 

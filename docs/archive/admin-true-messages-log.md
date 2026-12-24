@@ -1,6 +1,6 @@
 # Run notes: admin-true-messages
 
-Spec: `docs/specs/SPEC-admin-true-messages.md`
+Spec: `docs/archive/SPEC-admin-true-messages.md`
 
 - 2026-12-24, build: faults 1, 2, 4 to 12. Fault 3 was fixed already. The new tests fail on the production files of `06f78b2`, each for its own fault. The next six rows are departures from the spec, or additions to it.
 - Before each write, the data provider reads the session. Without one, the client sends its requests as a visitor, and the database answers as if the row did not exist. The admin would then say "deleted by someone else".

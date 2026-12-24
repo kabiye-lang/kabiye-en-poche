@@ -1,6 +1,6 @@
 # Run notes: admin-layout-keyboard
 
-Spec: `docs/specs/SPEC-admin-layout-keyboard.md`
+Spec: `docs/archive/SPEC-admin-layout-keyboard.md`
 
 - 2026-12-23, build: all of the spec. The two regression tests (R1, R6) fail on the base and pass after the change.
 - 2026-12-23, R1 in Chromium and WebKit: the header does not scroll sideways at 375, 768, 1023, 1024 and 1440 px (before, the row was 802 px wide at 375). The seven links are 44 px high and close the panel, as do Escape, a second click, "back" and a wider window. At 1024 px the bar fits in Andika, with 96 px free between "Topics" and a 22-letter e-mail address. The bar under 1024 px is 60 px high (72 px before), and the page starts at 64 px.

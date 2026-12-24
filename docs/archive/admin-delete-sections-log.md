@@ -1,6 +1,6 @@
 # Run notes: admin-delete-sections
 
-Spec: `docs/specs/SPEC-admin-delete-sections.md`
+Spec: `docs/archive/SPEC-admin-delete-sections.md`
 
 - 2026-12-23, build: all of the spec. 5 new test cases, 4 fail on the base. The fifth (an error with another code stays the same object) passes on the base too, because the base changes no error. Commits d993b49 (tests), 1ce5826 (fix).
 - 2026-12-23, browser checks in Chromium on the shared local stack: all pass. A section and an activity are deleted and leave their lesson tab, and then the empty lesson is deleted. A lesson with content says "This lesson still has 2 sections and 1 activity. Delete them first." All test rows are deleted.

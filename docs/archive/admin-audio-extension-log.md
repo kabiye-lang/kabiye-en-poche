@@ -1,6 +1,6 @@
 # Run notes: admin-audio-extension
 
-Spec: `docs/specs/SPEC-admin-audio-extension.md`. The owner answered yes to question 1: refuse other formats.
+Spec: `docs/archive/SPEC-admin-audio-extension.md`. The owner answered yes to question 1: refuse other formats.
 
 - 2026-12-23, build: the extension and the type of a stored file come from its first bytes. Tests in 0d27cc2, fix in bdc8a54.
 - Regression tests on the code of `14f27d4`, with the old second argument `keɖe`, then `keɖe.webm`: MP4 bytes as `audio/x-m4a` and as `video/webm` fail both times. Example: `expected '1798054907782-c6beadc8.webm' to match /\.m4a$/`.

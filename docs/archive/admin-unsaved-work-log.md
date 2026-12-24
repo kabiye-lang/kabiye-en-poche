@@ -1,6 +1,6 @@
 # Run notes: admin-unsaved-work
 
-Spec: `docs/specs/SPEC-admin-unsaved-work.md`
+Spec: `docs/archive/SPEC-admin-unsaved-work.md`
 
 - 2026-12-23, build: all of the spec, 4 new tests. The B10 and B11 tests fail on the base. The other two fail on the first version of the spec. Commit c07a098.
 - 2026-12-23, two faults of the first spec, found in Chromium and fixed. A delete of a changed row asked, because `react-hook-form` 7.91 keeps the form dirty after React-admin's reset. An untouched activity opened from its lesson asked, because the prefilled `lesson_id` counts as a change. The spec is corrected.
