@@ -1,4 +1,6 @@
-import { CreateButton, Datagrid, EditButton, ExportButton, List, NumberField, TextField, TopToolbar } from 'react-admin'
+import { CreateButton, Datagrid, EditButton, ExportButton, NumberField, TextField, TopToolbar } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const AlphabetLetterListActions = () => (
   <TopToolbar>

@@ -21,6 +21,8 @@ import {
   useUpdateMany,
 } from 'react-admin'
 
+import { ListPagination, LoadedList } from '@/components/pages'
+
 import { ApproveButton, AudioSourceField, AudioStatusField, RejectButton, STATUS_CHOICES } from './audio-review-actions'
 import { ReviewedSelection, useReviewedSelection } from './reviewed-selection'
 
@@ -104,28 +106,31 @@ const AudioBulkActions = () => (
 )
 
 export const AudioList = () => (
-  <List actions={<AudioListActions />} filters={audioFilters}>
+  <List actions={<AudioListActions />} filters={audioFilters} pagination={<ListPagination />}>
+    {/* Around the load error too, because it keeps the selected rows of the other pages. */}
     <ReviewedSelection>
-      <Datagrid rowClick="edit" bulkActionButtons={<AudioBulkActions />}>
-        <TextField source="name" />
-        <FunctionField label="Status" render={() => <AudioStatusField />} />
-        <TextField source="kind" />
-        <TextField source="kbp_text" label="Kabiyè text" />
-        <FunctionField label="Source" render={() => <AudioSourceField />} />
-        <TextField source="tags" />
-        <TextField source="description" />
-        <TextField source="storage_path" label="Path" />
-        <ApproveButton />
-        <RejectButton />
-        <ShowButton />
-        <EditButton />
-        <DeleteButton
-          mutationMode="pessimistic"
-          confirmTitle={deleteConfirmTitle}
-          confirmContent={deleteConfirmContent}
-          confirmColor="warning"
-        />
-      </Datagrid>
+      <LoadedList>
+        <Datagrid rowClick="edit" bulkActionButtons={<AudioBulkActions />}>
+          <TextField source="name" />
+          <FunctionField label="Status" render={() => <AudioStatusField />} />
+          <TextField source="kind" />
+          <TextField source="kbp_text" label="Kabiyè text" />
+          <FunctionField label="Source" render={() => <AudioSourceField />} />
+          <TextField source="tags" />
+          <TextField source="description" />
+          <TextField source="storage_path" label="Path" />
+          <ApproveButton />
+          <RejectButton />
+          <ShowButton />
+          <EditButton />
+          <DeleteButton
+            mutationMode="pessimistic"
+            confirmTitle={deleteConfirmTitle}
+            confirmContent={deleteConfirmContent}
+            confirmColor="warning"
+          />
+        </Datagrid>
+      </LoadedList>
     </ReviewedSelection>
   </List>
 )

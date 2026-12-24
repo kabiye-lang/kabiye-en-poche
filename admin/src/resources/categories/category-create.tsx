@@ -1,6 +1,7 @@
-import { Create, ReferenceInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
+import { ReferenceInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { Create } from '@/components/pages'
 import { requiredText } from '@/lib/required-text'
 
 export const CategoryCreate = () => (

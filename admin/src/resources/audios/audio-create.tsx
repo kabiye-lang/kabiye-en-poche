@@ -1,9 +1,12 @@
 import type { AudioReviewFields } from '@/lib/audio-review'
 
 import { useRef, useState } from 'react'
-import { Create, useNotify, useRedirect, useUpdate } from 'react-admin'
+import { useNotify, useRedirect, useUpdate } from 'react-admin'
 
+import { Create } from '@/components/pages'
 import { Input } from '@/components/ui/input'
+import { useMounted } from '@/hooks/use-mounted'
+import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useSaveLock } from '@/hooks/use-save-lock'
 import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 import { checkApproval, DEFAULT_AUDIO_REVIEW, matchesReviewed, normaliseAudio } from '@/lib/audio-review'
@@ -18,6 +21,8 @@ export const AudioCreate = () => {
   const notify = useNotify()
   const redirect = useRedirect()
   const [update] = useUpdate()
+  const mounted = useMounted()
+  const saveFailure = useSaveFailure()
   const [mode, setMode] = useState<InputMode>('record')
   const [file, setFile] = useState<File | null>(null)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
@@ -100,7 +105,9 @@ export const AudioCreate = () => {
       }
       assertAudioSize(blobToUpload)
       const blocker =
-        review.status === 'approved' ? await checkApproval({ ...review }).catch((err: Error) => err.message) : null
+        review.status === 'approved'
+          ? await checkApproval({ ...review }).catch((err: unknown) => saveFailure(err, false))
+          : null
       if (blocker) {
         notify(blocker, { type: 'warning' })
         return
@@ -124,23 +131,22 @@ export const AudioCreate = () => {
           { returnPromise: true }
         )
       } catch (err) {
-        const message = err instanceof Error ? err.message : err
-        notify(
-          err instanceof PublishError ? err.message : `Audio uploaded, but review fields were not saved: ${message}`,
-          { type: 'warning' }
-        )
+        const message = saveFailure(err)
+        notify(err instanceof PublishError ? message : `Audio uploaded, but review fields were not saved: ${message}`, {
+          type: 'warning',
+        })
         leaving = true
         release()
-        redirect('list', 'audios')
+        if (mounted.current) redirect('list', 'audios')
         return
       }
       notify('ra.notification.created')
       // The flags stay set: the page leaves, and a click before the list shows must not upload again.
       leaving = true
       release()
-      redirect('list', 'audios')
+      if (mounted.current) redirect('list', 'audios')
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Upload failed', { type: 'error' })
+      notify(saveFailure(err), { type: 'error' })
     } finally {
       if (!leaving) {
         submitting.current = false
@@ -184,7 +190,7 @@ export const AudioCreate = () => {
             {mode === 'upload' && (
               <input
                 type="file"
-              accept="audio/*,.webm,.ogg"
+                accept="audio/*,.webm,.ogg"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 className="border-input block w-full rounded-md border px-3 py-2"
               />

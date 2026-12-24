@@ -1,17 +1,8 @@
-import {
-  Create,
-  NumberInput,
-  ReferenceInput,
-  required,
-  SelectInput,
-  SimpleForm,
-  TextInput,
-  useNotify,
-  useRedirect,
-} from 'react-admin'
+import { NumberInput, ReferenceInput, required, SelectInput, SimpleForm, TextInput } from 'react-admin'
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { ActivityDataFormInput, validateActivityData } from '@/components/inputs/activity-data-form'
+import { Create } from '@/components/pages'
 
 const activityTypeChoices = [
   { id: 'audio', name: 'Audio (single or conversation)' },
@@ -31,22 +22,8 @@ const activityTypeChoices = [
 const DATA_HELPER = 'Fill the fields below according to the activity type. Data is stored as JSON.'
 
 export const LessonActivityCreate = () => {
-  const notify = useNotify()
-  const redirect = useRedirect()
-
   return (
-    <Create
-      mutationOptions={{
-        onSuccess: (data) => {
-          notify('ra.notification.created')
-          if (data?.lesson_id) {
-            redirect(`/lessons/${data.lesson_id}`)
-          } else {
-            redirect('list', 'lesson_activities')
-          }
-        },
-      }}
-    >
+    <Create redirect={(_, __, data) => (data?.lesson_id ? `/lessons/${data.lesson_id}` : '/lesson_activities')}>
       <SimpleForm>
         <FormUnsavedWork />
         <ReferenceInput source="lesson_id" reference="lessons">

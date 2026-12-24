@@ -1,4 +1,6 @@
-import { DateField, ReferenceField, Show, SimpleShowLayout, TextField } from 'react-admin'
+import { DateField, ReferenceField, SimpleShowLayout, TextField } from 'react-admin'
+
+import { Show } from '@/components/pages'
 
 export const CategoryShow = () => (
   <Show>

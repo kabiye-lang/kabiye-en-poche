@@ -3,12 +3,13 @@ import {
   Datagrid,
   EditButton,
   ExportButton,
-  List,
   NumberField,
   SelectInput,
   TextField,
   TopToolbar,
 } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const UnitListActions = () => (
   <TopToolbar>

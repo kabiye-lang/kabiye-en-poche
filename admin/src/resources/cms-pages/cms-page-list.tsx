@@ -4,11 +4,12 @@ import {
   Datagrid,
   EditButton,
   ExportButton,
-  List,
   NumberField,
   TextField,
   TopToolbar,
 } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const CmsPageListActions = () => (
   <TopToolbar>

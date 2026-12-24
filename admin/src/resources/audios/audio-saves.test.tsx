@@ -22,7 +22,7 @@ const { checkApproval, uploadAudio, uploadAudioToStorage } = vi.hoisted(() => ({
 vi.mock('@/supabase', () => {
   const empty = { data: [], error: null, status: 200 }
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'filter', 'or', 'order', 'limit']) builder[method] = () => builder
+  for (const method of ['select', 'filter', 'or', 'ilike', 'order', 'limit']) builder[method] = () => builder
   builder.then = (resolve: (value: typeof empty) => unknown) => resolve(empty)
   return {
     supabase: {
@@ -247,7 +247,10 @@ describe('a failed upload on the edit page', () => {
     await click(await button('Upload new'))
     await chooseFile(new File(['x'], 'take.wav', { type: 'audio/wav' }))
     await click(await button('Save'))
-    await waitFor(() => document.body.textContent?.includes('Nothing was saved. Failed to fetch'), 'the error')
+    await waitFor(
+      () => document.body.textContent?.includes('Nothing was saved. Could not reach the server.'),
+      'the error'
+    )
     expect(update).not.toHaveBeenCalled()
 
     await click(await button('Save'))
@@ -269,7 +272,7 @@ describe('a failed upload on the edit page', () => {
 
     expect(uploadAudioToStorage).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
-    await button('Save') // no longer "Saving...": the editor can choose another file
+    await button('Save') // no longer "Uploading…": the editor can choose another file
   })
 })
 
@@ -319,4 +322,24 @@ describe('Enter does not submit the form around', () => {
     await render(<LexemeLookup value={null} onChange={() => {}} />)
     expect((await pressEnter(await placeholder('Search the dictionary'))).defaultPrevented).toBe(true)
   })
+})
+
+it('says that a new file is uploading from the click on', async () => {
+  uploadAudioToStorage.mockReturnValue(new Promise(() => {}))
+  await renderAdmin('/audios/a1')
+  await click(await button('Upload new'))
+  await chooseFile(new File(['x'], 'take.wav', { type: 'audio/wav' }))
+  const save = (await button('Save')) as HTMLButtonElement
+  await click(save)
+
+  expect(save.textContent).toBe('Uploading…')
+  expect(save.disabled).toBe(true)
+})
+
+it('says that the dictionary search runs, then that it found no word', async () => {
+  await render(<LexemeLookup value={null} onChange={() => {}} />)
+  await type(await placeholder('Search the dictionary'), 'zzz')
+  const status = () => document.querySelector('[role="status"]')?.textContent
+  expect(status()).toBe('Searching…')
+  await waitFor(() => status() === 'No word found', 'the empty result')
 })

@@ -340,7 +340,7 @@ describe('leaving a page with unsaved work', () => {
     expect(router.state.location.pathname).toBe('/lessons/l1')
   })
 
-  it('lets a save that waited offline finish without touching the work of the next page', async () => {
+  it('lets a late save finish without moving the next page or touching its work', async () => {
     const update = vi.fn(async () => ({ data: { id: 't1', name: 'Thanks' } }))
     const router = await renderAdmin('/topics/t1', {
       getOne: async () => ({ data: { id: 't1', name: 'Greetings' } }),
@@ -360,13 +360,14 @@ describe('leaving a page with unsaved work', () => {
     confirm.mockClear()
     confirm.mockReturnValue(false)
     await act(async () => onlineManager.setOnline(true))
-    await waitFor(() => confirm.mock.calls.length > 0, 'a question')
+    await waitFor(() => document.body.textContent?.includes('Element updated'), 'the notice')
     await settle()
 
-    // The one question is about leaving the new page: the late save redirects to its list.
     expect(update).toHaveBeenCalledTimes(1)
-    expect(confirm.mock.calls).toEqual([[expect.stringContaining('Leave this page')]])
+    expect(confirm).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe('/audios/create')
     expect((await field('input[placeholder="Audio name"]')).value).toBe('A new take')
+    await goToUnits(router)
+    expect(confirm).toHaveBeenCalledTimes(1)
   })
 })

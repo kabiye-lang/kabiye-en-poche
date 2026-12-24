@@ -1,8 +1,8 @@
-import { Create, NumberInput, SimpleForm, TextInput } from 'react-admin'
+import { NumberInput, SimpleForm, TextInput } from 'react-admin'
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
-
 import { MarkdownInput } from '@/components/inputs/markdown-input'
+import { Create } from '@/components/pages'
 import { requiredText } from '@/lib/required-text'
 
 export const AlphabetLetterCreate = () => (

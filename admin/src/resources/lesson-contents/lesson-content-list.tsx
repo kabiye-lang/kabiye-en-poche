@@ -4,13 +4,14 @@ import {
   Datagrid,
   EditButton,
   ExportButton,
-  List,
   NumberField,
   ReferenceField,
   ReferenceInput,
   TextField,
   TopToolbar,
 } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const LessonContentListActions = () => (
   <TopToolbar>
