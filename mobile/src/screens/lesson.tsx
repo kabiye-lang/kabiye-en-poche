@@ -70,6 +70,8 @@ const LessonScreen = () => {
   // Finish never claims a save the app has not confirmed: this is set only once the
   // `addMet` write actually resolves, not the instant it is fired.
   const [savedTotal, setSavedTotal] = useState<number | undefined>(undefined)
+  /** True from the tap on the finish button until it fails. A success leaves the screen. */
+  const isFinishingRef = useRef(false)
 
   /** Whether the "Show the word again" overlay is open over the current review item.
    *  Ephemeral UI state, not part of the persisted session -- see the Goal's guarantee
@@ -126,16 +128,18 @@ const LessonScreen = () => {
   const lessonSession = useLessonSession(lessonId, contentReady ? lessonSteps : NO_STEPS)
   const { session } = lessonSession
 
+  const saveLessonWords = async () => {
+    const saved = await addMet(words.map((word) => ({ headword: word.kbp, lexemeId: word.lexeme_id })))
+    setSavedTotal(saved.length)
+  }
+
   /** Run a transition's effects: `addMet` (finishing the walk), `announceReview` (entering
    *  review), `markWritten` handled at the call site since it needs the effect's headword. */
   const applyEffects = (effects: Effect[]) => {
     for (const effect of effects) {
       if (effect.kind === 'addMet') {
-        if (words.length > 0) {
-          addMet(words.map((word) => ({ headword: word.kbp, lexemeId: word.lexeme_id })))
-            .then((saved) => setSavedTotal(saved.length))
-            .catch(() => {})
-        }
+        // Silent on a failure: the finish button saves them again (`handleLessonComplete`).
+        if (words.length > 0) saveLessonWords().catch(() => {})
       } else if (effect.kind === 'announceReview') {
         AccessibilityInfo.announceForAccessibility(t`Review. Words you missed, one more time.`)
       }
@@ -150,7 +154,9 @@ const LessonScreen = () => {
   const handleAnswer = (isCorrect: boolean, answerText: string, step: LessonStep) => {
     const answerEffects = lessonSession.answer(step, answerText, isCorrect)
     for (const effect of answerEffects) {
-      if (effect.kind === 'markWritten') void markWritten(effect.headword)
+      if (effect.kind === 'markWritten') {
+        markWritten(effect.headword).catch((error) => console.error('Error saving a written word:', error))
+      }
     }
     setShowWordOverlay(false)
     applyEffects(lessonSession.advance())
@@ -165,9 +171,13 @@ const LessonScreen = () => {
     // "Back to Lessons" used to record the lesson and stop there, leaving the learner
     // on the completion screen with no way out but the close button -- and every
     // further tap fired the mutation again. Record it, then actually go back.
-    if (completeLessonMutation.isPending) return
+    // A ref, not `isPending`: saving the words comes first, and a second tap during that
+    // wait would leave two screens.
+    if (isFinishingRef.current) return
+    isFinishingRef.current = true
 
     try {
+      if (savedTotal === undefined && words.length > 0) await saveLessonWords()
       await completeLessonMutation.mutateAsync(lessonId)
       // The stored session's job ends here -- reopening this lesson starts fresh. A
       // failed removal is logged inside `clear()`; either way the learner still leaves.
@@ -178,6 +188,7 @@ const LessonScreen = () => {
       })
       router.back()
     } catch {
+      isFinishingRef.current = false
       toast.error(t`Error`, {
         description: t`Failed to complete lesson. Please try again.`,
       })

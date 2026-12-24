@@ -331,6 +331,10 @@ msgstr "Correct!"
 msgid "Correct! ✓"
 msgstr "Correct! ✓"
 
+#: src/screens/dictionary/word.tsx
+msgid "Could not save the word. Please try again."
+msgstr "Could not save the word. Please try again."
+
 #: src/screens/dictionary/dictionary.tsx
 msgid "Couldn't search right now"
 msgstr "Couldn't search right now"
@@ -385,6 +389,7 @@ msgstr "Done"
 msgid "English"
 msgstr "English"
 
+#: src/screens/dictionary/word.tsx
 #: src/screens/lesson.tsx
 #: src/screens/profile.tsx
 msgid "Error"
