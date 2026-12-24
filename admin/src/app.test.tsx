@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The whole admin, on a server that answers through `fetch`. Only the Markdown editor is a fake:
 // it imports a style sheet, which Node cannot load.
@@ -64,6 +64,12 @@ const server = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
 
 const confirm = vi.fn<(message?: string) => boolean>()
 let root: ReturnType<typeof createRoot> | null = null
+
+// The first import of the admin takes seconds on a slow machine. Inside a test it can pass the
+// test's time limit, and a test that is cut off breaks all the tests after it.
+beforeAll(async () => {
+  await import('./App')
+}, 60_000)
 
 beforeEach(() => {
   tables = {
