@@ -434,7 +434,7 @@ function SourceLine({ entry }: { entry: EntryData }) {
           className="text-foreground-secondary text-[13px] underline"
           onPress={() =>
             Linking.openURL(
-              `mailto:hello@kabiye-en-poche.org?subject=${encodeURIComponent(`Mistake in ${entry.headword}`)}`
+              `https://github.com/kabiye-lang/kabiye-en-poche/issues/new?title=${encodeURIComponent(`Mistake in ${entry.headword}`)}`
             )
           }
         >

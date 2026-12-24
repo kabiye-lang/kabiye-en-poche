@@ -8,10 +8,11 @@ Open, from the reviewer:
 - [P2] `website/scripts/check-phone.mjs`: at 200 % text it does not look for cut text in the open menu or in a filled pad, and it never refuses the pad's Copy. So it does not see the finding above.
 - [P3] `check-phone.mjs`: it runs with reduced motion only, so a fault of smooth scrolling would pass.
 - [P3] `check-phone.mjs`: it reads the fonts of the lower-case letters only, the ones in the copy. The capitals in `kabiye-letters.css` were compared by reading.
-- [P3] `website/src/components/contact-email.tsx`: on a phone 360 to 375 px wide, the button may drop to the next line while it says "Copied". Not measured.
 - [P3] `Home.tsx`: from 640 to 767 px, "The app" is in the header and in the menu.
 
 Open, from the build:
 
 - On a phone held sideways (667 x 375 px) with 200 % text, the pad partly covers the focused letter. At 360 px wide with 150 % text, by 3 to 4 px.
 - Safari, Firefox and real phones were not tested.
+
+Changed after the review (24 Dec 2026, owner): the mail address is gone, see the note in the spec. `contact-email.tsx` is deleted, and its P3 note with it.

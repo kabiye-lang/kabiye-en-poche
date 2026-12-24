@@ -28,6 +28,8 @@ Base: `integration/round-2` (`62c69bf`). Closes audit rows K-G1.1, K-G2.5, K-G2.
    - A display heading may stop growing at the width of its column, so that its longest word fits. It is never smaller than at the default size. Side padding may stay in `px`. The logo may shrink to its place in the header.
    - Tailwind breakpoints are in `rem`: at 200 % a 1280 px window gets the phone layout. This is wanted.
 4. **Kabiyè letters are drawn in the system font** in two places, and ŋ and ñ in Bricolage. Declare a font family that holds only Ɖɖ Ɛɛ Ɣɣ Ɩɩ Ŋŋ Ɔɔ Ʋʋ Ññ by `unicode-range`, from the Andika files that are already installed (400 and 700, `latin` for Ñ ñ, `latin-ext` for the others). Put it first in `--font-sans` and in the `body` rule. No letter is wrapped by hand. All other characters keep Bricolage.
+> **Changed on 24 Dec 2026, by the owner:** no domain is bought, so the address belongs to nobody. Points 5 and 6 below no longer hold where they name an address. Every contact link goes to the project on GitHub, on the website and for "Report a mistake" in the app, and no address or Copy button is shown. The pad keeps its Copy.
+
 5. **The page's only actions are `mailto:` links.** Beside each of the three (hero, Contribute, footer), show the address as selectable text with a Copy button that says "Copied" / "Copié" for a moment.
    - The result is announced to a screen reader. When the clipboard is refused, the page says so, as the pad does today (`padCopyFailed`). Use the same clipboard logic for the pad and the address, not two copies of it.
    - The address stands in one constant.

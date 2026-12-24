@@ -2,7 +2,7 @@
 /**
  * Opens the site in Chromium at 375, 768 and 1280 px, in French and English, and checks
  * what a visitor on a phone needs: the menu, the pad, the text size, the Kabiyè letters,
- * the contact address and the "Everyone" card.
+ * the contact links and the "Everyone" card.
  *
  *   pnpm build && pnpm preview          (in another terminal)
  *   pnpm check:phone https://localhost:4173
@@ -24,7 +24,8 @@ const LOCALES = ["fr-FR", "en-US"];
 const HEIGHTS = { 375: 667, 768: 1024, 1280: 800 };
 const TIMEOUT = 4000;
 const LETTERS = "ƉɖƐɛƔɣƖɩŊŋƆɔƲʋÑñ";
-const ISSUES_URL = "https://github.com/kabiye-lang/kabiye-en-poche/issues";
+const REPO_URL = "https://github.com/kabiye-lang/kabiye-en-poche";
+const ISSUES_URL = `${REPO_URL}/issues`;
 
 const isPhone = (width) => width < 768;
 
@@ -317,76 +318,28 @@ async function checkLetters({ context, expect }) {
   }
 }
 
-async function checkAddress({ context, expect, lang }) {
+async function checkContact({ context, expect, lang }) {
   const page = await openPage(context);
   const words = lang === "fr" ? { copy: "Copier", copied: "Copié" } : { copy: "Copy", copied: "Copied" };
   await page.evaluate(() => {
     window.copies = [];
-    window.refuse = false;
     Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (text) => {
-          if (window.refuse) throw new DOMException("refused", "NotAllowedError");
-          window.copies.push(text);
-        },
-      },
+      value: { writeText: async (text) => window.copies.push(text) },
     });
   });
-  /** The contrast between an element's text and the first opaque ground behind it. */
-  const contrast = (locator) =>
-    locator.evaluate((el) => {
-      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-      const pixel = () => [...canvas.getImageData(0, 0, 1, 1).data];
-      const paint = (colour) => {
-        canvas.fillStyle = colour;
-        canvas.fillRect(0, 0, 1, 1);
-      };
-      const grounds = [];
-      for (let node = el; node; node = node.parentElement) grounds.unshift(getComputedStyle(node).backgroundColor);
-      grounds.forEach(paint);
-      const ground = pixel();
-      paint(getComputedStyle(el).color);
-      const luminance = (rgb) => {
-        const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const [dark, light] = [luminance(ground), luminance(pixel())].sort((a, b) => a - b);
-      return (light + 0.05) / (dark + 0.05);
-    });
 
-  for (const place of ["#top", "#contribute", "#get-the-app"]) {
-    const section = page.locator(place);
-    const href = await section.locator('a[href^="mailto:"]').first().getAttribute("href");
-    const address = href.slice("mailto:".length).split("?")[0];
-    const text = section.locator("span", { hasText: address }).first();
-    if (!(await text.count())) {
-      expect(false, `${place}: the address is not on the page as text`);
-      continue;
-    }
-    const button = text.locator("xpath=following-sibling::button");
-    const status = text.locator('xpath=following-sibling::*[@role="status"]');
-    expect((await text.evaluate((el) => getComputedStyle(el).userSelect)) !== "none", `${place}: the address cannot be selected`);
-    expect((await button.innerText()) === words.copy, `${place}: the button does not say "${words.copy}"`);
-
-    await button.click();
-    await status.filter({ hasText: words.copied }).waitFor({ state: "attached" });
-    expect((await button.innerText()) === words.copied, `${place}: the button does not say "${words.copied}"`);
-    expect((await page.evaluate(() => window.copies.at(-1))) === address, `${place}: the address is not copied`);
-    await button.filter({ hasText: words.copy }).waitFor();
-
-    await page.evaluate(() => (window.refuse = true));
-    await button.click();
-    await status.filter({ hasText: "—" }).waitFor();
-    const shows = await becomes(page, (el) => el.offsetWidth > 100 && el.offsetHeight > 10, await status.elementHandle());
-    expect(shows, `${place}: a refused copy says nothing visible`);
-    for (const part of [text, button, status]) {
-      const ratio = await contrast(part);
-      expect(ratio >= 4.5, `${place}: contrast ${ratio.toFixed(2)}`);
-    }
-    await page.evaluate(() => (window.refuse = false));
+  // No domain is bought yet: a mail link or an address would send the visitor's words to nobody.
+  expect(!(await page.locator('a[href^="mailto:"]').count()), "the page has a mail link");
+  expect(!/\S@\S+\.\S/.test(await page.locator("body").innerText()), "the page shows a mail address");
+  for (const [place, href] of [
+    ["#top", REPO_URL],
+    ["#contribute", `${ISSUES_URL}/new?title=Record%20with%20us`],
+    ["#get-the-app", REPO_URL],
+  ]) {
+    const link = page.locator(place).locator(`a[href="${href}"]`).first();
+    expect((await link.count()) && (await link.isVisible()), `${place}: no link to ${href}`);
   }
 
-  // The pad shares the clipboard code.
   const pad = page.locator("#alphabet [aria-live]").first().locator("..");
   await page.locator('#alphabet button[aria-label="ɖ"]').click();
   await pad.locator("button", { hasText: words.copy }).click();
@@ -398,7 +351,6 @@ async function checkEveryoneCard({ context, expect }) {
   const page = await openPage(context);
   const card = page.locator("#contribute li").last();
   expect(!/inside the app|depuis l'application/.test(await card.innerText()), "the card sends the visitor to the app");
-  expect(await card.locator('a[href^="mailto:"]').count(), "the card has no link to the address");
   expect(await card.locator(`a[href="${ISSUES_URL}"]`).count(), "the card has no link to the GitHub issues");
 }
 
@@ -407,7 +359,7 @@ const CHECKS = [
   ["2. The letter that was tapped is on the screen", checkPad],
   ["3. The text follows the browser's text size", checkTextSize],
   ["4. Kabiyè letters are drawn in Andika", checkLetters],
-  ["5. The address can be read and copied", checkAddress],
+  ["5. Each contact link leads to GitHub", checkContact],
   ["6. The Everyone card leads somewhere", checkEveryoneCard],
 ];
 

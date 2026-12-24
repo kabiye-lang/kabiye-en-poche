@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { GithubLogo } from "@phosphor-icons/react";
 import { motion } from "motion/react";
-import ContactEmail, { CONTACT_EMAIL } from "@/components/contact-email";
 import Lockup from "@/components/lockup";
 import MobileMenu from "@/components/mobile-menu";
 import { useCopyText } from "@/hooks/use-copy-text";
@@ -12,7 +11,10 @@ const fadeIn = {
   transition: { duration: 0.6 },
 };
 
-const ISSUES_URL = "https://github.com/kabiye-lang/kabiye-en-poche/issues";
+// The only way to write to the project: no domain is bought yet, so there is no address.
+const REPO_URL = "https://github.com/kabiye-lang/kabiye-en-poche";
+const ISSUES_URL = `${REPO_URL}/issues`;
+const RECORD_URL = `${ISSUES_URL}/new?title=Record%20with%20us`;
 
 const inlineLink = "underline underline-offset-4 [overflow-wrap:anywhere]";
 
@@ -25,7 +27,7 @@ const translations = {
     heroBody:
       "Lessons, a dictionary of 9,738 words and a keyboard for the letters your phone doesn't have — for the language of northern Togo, in English and French. Free, open source, no ads.",
     comingSoon: "Coming to iPhone and Android.",
-    notifyMe: "Tell me when it's out",
+    followProject: "Follow the project on GitHub",
     glyphCaption:
       "One of eight letters French cannot write. There are 32 in all.",
     discoverTitle: "One of Togo's two national languages.",
@@ -103,13 +105,9 @@ const translations = {
         title: "Everyone",
         body: (
           <>
-            Spotted a word that is wrong or missing? Write to{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className={inlineLink}>
-              {CONTACT_EMAIL}
-            </a>{" "}
-            or{" "}
+            Spotted a word that is wrong or missing?{" "}
             <a href={ISSUES_URL} target="_blank" rel="noreferrer" className={inlineLink}>
-              open an issue on GitHub
+              Open an issue on GitHub
             </a>
             .
           </>
@@ -125,7 +123,7 @@ const translations = {
     ],
     footerMore: "More",
     footerMoreLinks: [
-      { label: "GitHub", href: "https://github.com/kabiye-lang/kabiye-en-poche" },
+      { label: "GitHub", href: REPO_URL },
     ],
   },
   fr: {
@@ -136,7 +134,7 @@ const translations = {
     heroBody:
       "Des leçons, un dictionnaire de 9 738 mots et un clavier pour les lettres que votre téléphone n'a pas — pour la langue du nord du Togo, en français et en anglais. Gratuit, libre, sans publicité.",
     comingSoon: "Bientôt sur iPhone et Android.",
-    notifyMe: "Prévenez-moi à la sortie",
+    followProject: "Suivre le projet sur GitHub",
     glyphCaption:
       "L'une des huit lettres que le français ne peut pas écrire. Il y en a 32 en tout.",
     discoverTitle: "L'une des deux langues nationales du Togo.",
@@ -211,13 +209,9 @@ const translations = {
         title: "Tout le monde",
         body: (
           <>
-            Un mot faux ou manquant ? Écrivez à{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className={inlineLink}>
-              {CONTACT_EMAIL}
-            </a>{" "}
-            ou{" "}
+            Un mot faux ou manquant ?{" "}
             <a href={ISSUES_URL} target="_blank" rel="noreferrer" className={inlineLink}>
-              ouvrez un ticket sur GitHub
+              Ouvrez un ticket sur GitHub
             </a>
             .
           </>
@@ -233,7 +227,7 @@ const translations = {
     ],
     footerMore: "Plus",
     footerMoreLinks: [
-      { label: "GitHub", href: "https://github.com/kabiye-lang/kabiye-en-poche" },
+      { label: "GitHub", href: REPO_URL },
     ],
   },
 };
@@ -289,7 +283,6 @@ export default function Home() {
     { href: "#lessons", label: t.navLessons },
     { href: "#contribute", label: t.navContribute },
   ];
-  const copyLabels = { copy: t.padCopy, copied: t.padCopied, failed: t.padCopyFailed };
 
   return (
     <div className="mx-auto">
@@ -367,12 +360,13 @@ export default function Home() {
             >
               <p className="text-ink text-[1.0625rem]">{t.comingSoon}</p>
               <a
-                href={`mailto:${CONTACT_EMAIL}?subject=Kabiy%C3%A8%20en%20Poche`}
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
                 className="mt-2 inline-flex min-h-11 items-center underline underline-offset-4"
               >
-                {t.notifyMe}
+                {t.followProject}
               </a>
-              <ContactEmail labels={copyLabels} className="mt-1" />
             </motion.div>
           </div>
 
@@ -674,13 +668,15 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a
-                href={`mailto:${CONTACT_EMAIL}?subject=Record%20with%20us`}
+                href={RECORD_URL}
+                target="_blank"
+                rel="noreferrer"
                 className="bg-ink rounded-full px-[24px] py-3 text-[1rem] font-semibold text-white"
               >
                 {t.joinUs}
               </a>
               <a
-                href="https://github.com/kabiye-lang/kabiye-en-poche"
+                href={REPO_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-2 rounded-full border-[1.5px] border-white/70 px-[24px] py-3 text-[1rem] font-semibold"
@@ -688,7 +684,6 @@ export default function Home() {
                 <GithubLogo weight="bold" /> {t.viewGithub}
               </a>
             </div>
-            <ContactEmail labels={copyLabels} className="mt-5" />
           </div>
           <ul className="divide-y divide-white/25 border-y border-white/25">
             {t.contributeRoles.map((role) => (
@@ -713,12 +708,13 @@ export default function Home() {
               </p>
               <p className="text-paper mt-6 text-[1.0625rem]">{t.comingSoon}</p>
               <a
-                href={`mailto:${CONTACT_EMAIL}?subject=Kabiy%C3%A8%20en%20Poche`}
+                href={REPO_URL}
+                target="_blank"
+                rel="noreferrer"
                 className="text-paper mt-2 inline-flex min-h-11 items-center underline underline-offset-4"
               >
-                {t.notifyMe}
+                {t.followProject}
               </a>
-              <ContactEmail labels={copyLabels} className="mt-1" />
             </div>
             {[
               { heading: t.footerProject, links: t.footerLinks },
