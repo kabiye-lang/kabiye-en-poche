@@ -62,6 +62,67 @@ describe('useMyWords concurrency', () => {
   })
 })
 
+describe('useMyWords after a failed read', () => {
+  it.each([
+    ['addMet', (words: ReturnType<typeof useMyWords>) => words.addMet([{ headword: 'luu' }])],
+    ['markWritten', (words: ReturnType<typeof useMyWords>) => words.markWritten('abaa')],
+  ])('%s writes nothing, and the next addMet keeps the earlier words', async (_name, mutate) => {
+    const saved = ['abaa', 'keɖe'].map((headword) => ({
+      headword,
+      firstSeen: '2026-10-01T00:00:00.000Z',
+      writtenCount: 2,
+    }))
+    let store = JSON.stringify(saved)
+    const getItem = (AsyncStorage.getItem as jest.Mock).mockReset().mockRejectedValue(new Error('disk'))
+    const setItem = (AsyncStorage.setItem as jest.Mock)
+      .mockReset()
+      .mockImplementation((_key: string, value: string) => {
+        store = value
+        return Promise.resolve()
+      })
+
+    const { result } = await renderHook(() => useMyWords())
+    await act(async () => {
+      await expect(mutate(result.current)).rejects.toThrow('disk')
+    })
+    expect(setItem).not.toHaveBeenCalled()
+
+    getItem.mockImplementation(() => Promise.resolve(store))
+    await act(async () => {
+      await result.current.addMet([{ headword: 'luu' }])
+    })
+    expect(JSON.parse(store)).toEqual([...saved, expect.objectContaining({ headword: 'luu', writtenCount: 0 })])
+  })
+})
+
+describe('useMyWords with a damaged entry in the list', () => {
+  // The hook is on Home and on the lesson screen. If it cannot render the stored list, the
+  // learner never reaches a save, so the list is never repaired.
+  it.each([
+    ['null', null],
+    ['an entry with no spelling', { firstSeen: '2026-10-01T00:00:00.000Z', writtenCount: 1 }],
+  ])('%s: still renders, and the next save copies the text and keeps the good words', async (_name, bad) => {
+    const good = { headword: 'abaa', firstSeen: '2026-10-01T00:00:00.000Z', writtenCount: 2 }
+    const damaged = JSON.stringify([bad, good])
+    const store: Record<string, string> = { [MY_WORDS_KEY]: damaged }
+    ;(AsyncStorage.getItem as jest.Mock)
+      .mockReset()
+      .mockImplementation((key: string) => Promise.resolve(store[key] ?? null))
+    ;(AsyncStorage.setItem as jest.Mock).mockReset().mockImplementation((key: string, value: string) => {
+      store[key] = value
+      return Promise.resolve()
+    })
+
+    const { result } = await renderHook(() => useMyWords())
+    await act(async () => {
+      await result.current.addMet([{ headword: 'luu' }])
+    })
+
+    expect(store[`${MY_WORDS_KEY}_damaged`]).toBe(damaged)
+    expect(JSON.parse(store[MY_WORDS_KEY])).toEqual([good, expect.objectContaining({ headword: 'luu' })])
+  })
+})
+
 describe('mergeWords', () => {
   it('saves two homographs as two words', () => {
     // Keyed by headword, saving abaa₂ after abaa₁ was dropped as already saved.

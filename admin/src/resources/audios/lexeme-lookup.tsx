@@ -3,6 +3,7 @@ import type { LexemeOption } from '@/lib/lexeme'
 import { useEffect, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { errorMessage } from '@/lib/error-message'
 import { searchLexemes } from '@/lib/lexeme'
 
 interface LexemeLookupProps {
@@ -13,20 +14,17 @@ interface LexemeLookupProps {
 /** Search the dictionary by headword and store the lexeme id of the chosen entry. */
 export function LexemeLookup({ value, onChange }: LexemeLookupProps) {
   const [term, setTerm] = useState('')
-  const [options, setOptions] = useState<LexemeOption[]>([])
-  const [error, setError] = useState<string | null>(null)
+  // Kept with its term, so the answer to an older term is never shown for a new one.
+  const [answer, setAnswer] = useState<{ term: string; options: LexemeOption[]; error?: string } | null>(null)
+  const found = answer?.term === term ? answer : null
 
   useEffect(() => {
     if (!term.trim()) return
     let cancelled = false
     const timer = setTimeout(() => {
       searchLexemes(term)
-        .then((found) => {
-          if (cancelled) return
-          setOptions(found)
-          setError(null)
-        })
-        .catch((err: Error) => !cancelled && setError(err.message))
+        .then((options) => !cancelled && setAnswer({ term, options }))
+        .catch((err: unknown) => !cancelled && setAnswer({ term, options: [], error: errorMessage(err) }))
     }, 250)
     return () => {
       cancelled = true
@@ -37,7 +35,6 @@ export function LexemeLookup({ value, onChange }: LexemeLookupProps) {
   const choose = (option: LexemeOption) => {
     onChange(option.lexemeId)
     setTerm('')
-    setOptions([])
   }
 
   return (
@@ -53,12 +50,19 @@ export function LexemeLookup({ value, onChange }: LexemeLookupProps) {
       <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
+        // Enter must not submit the form around this search.
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
         placeholder={value ? 'Search to change the lexeme' : 'Search the dictionary by headword, e.g. keɖe'}
       />
-      {error && <p className="text-xs text-red-700">{error}</p>}
-      {term.trim() && options.length > 0 && (
+      {term.trim() && !found?.error && !found?.options.length && (
+        <p role="status" className="text-muted-foreground text-xs">
+          {found ? 'No word found' : 'Searching…'}
+        </p>
+      )}
+      {term.trim() && found?.error && <p className="text-xs whitespace-pre-line text-red-700">{found.error}</p>}
+      {term.trim() && found && found.options.length > 0 && (
         <ul className="max-h-60 overflow-y-auto rounded-md border text-sm">
-          {options.map((option) => (
+          {found.options.map((option) => (
             <li key={option.lexemeId}>
               <button
                 type="button"

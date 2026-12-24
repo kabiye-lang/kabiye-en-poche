@@ -8,6 +8,7 @@ import { i18n } from '@lingui/core'
 import { I18nProvider } from '@lingui/react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { toast } from 'sonner-native'
 
 import { sessionKey } from '../../hooks/use-lesson-session'
 import { PATH_STORAGE_KEY } from '../../hooks/use-path'
@@ -95,6 +96,8 @@ const mockActivities = [
 const mockGetValue = (obj: object | null | undefined, field: string) =>
   ((obj as Record<string, string> | null)?.[`${field}_en`] as string | undefined) ?? null
 const mockNoAudio = () => undefined
+const mockAddMet = jest.fn((_words: { headword: string; lexemeId?: string }[]) => Promise.resolve<unknown[]>([]))
+const mockCompleteLesson = jest.fn((_lessonId: string) => Promise.resolve())
 
 jest.mock('../../hooks/use-app-data', () => ({
   useAppLesson: () => ({
@@ -105,14 +108,14 @@ jest.mock('../../hooks/use-app-data', () => ({
   useAppProgressSummary: () => ({ data: undefined }),
   useAppLessonContents: () => ({ data: mockContents, isLoading: false, error: null }),
   useAppLessonActivities: () => ({ data: mockActivities, isLoading: false, error: null }),
-  useAppCompleteLesson: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useAppCompleteLesson: () => ({ mutateAsync: mockCompleteLesson, isPending: false }),
   useAppAlphabetLetters: () => ({ data: [{ id: 'ɖ', pronunciation_en: 'hint for ɖ' }] }),
 }))
 jest.mock('../../hooks/use-audio-index', () => ({
   useLessonAudio: () => ({ audioFor: mockNoAudio, isSettled: true, clear: jest.fn() }),
 }))
 jest.mock('../../hooks/use-my-words', () => ({
-  useMyWords: () => ({ addMet: jest.fn(() => Promise.resolve([])), markWritten: jest.fn() }),
+  useMyWords: () => ({ addMet: mockAddMet, markWritten: jest.fn() }),
 }))
 jest.mock('../../hooks/use-language', () => ({
   useLanguage: () => ({
@@ -248,5 +251,45 @@ describe('LessonScreen with a learner path', () => {
     })
     expect(screen.getByText('gloss of keɖe')).toBeTruthy()
     expect(screen.getByText('Letters to watch')).toBeTruthy()
+  })
+})
+
+describe('LessonScreen finish button after the words were not saved', () => {
+  /** Leave the last step, with an `addMet` that fails when the walk ends. */
+  const finishWalkWithFailedSave = async () => {
+    const steps = lessonStepsFor('speaker')
+    const releasePath = stubStorage(storedSession('speaker', { lessonIndex: steps.length - 1 }))
+    mockAddMet.mockRejectedValueOnce(new Error('disk'))
+
+    await render(<LessonScreen />, { wrapper })
+    await releasePath('speaker')
+    await press('Continue')
+    expect(mockAddMet).toHaveBeenCalledTimes(1)
+  }
+  const press = (label: string) =>
+    act(async () => {
+      fireEvent.press(screen.getByText(label))
+      await flush()
+    })
+
+  it('saves the words, then the lesson', async () => {
+    await finishWalkWithFailedSave()
+    await press('Next lesson')
+
+    expect(mockAddMet).toHaveBeenCalledTimes(2)
+    expect(mockAddMet.mock.calls[1]).toEqual(mockAddMet.mock.calls[0])
+    expect(mockCompleteLesson).toHaveBeenCalledWith('L')
+    expect(mockAddMet.mock.invocationCallOrder[1]).toBeLessThan(mockCompleteLesson.mock.invocationCallOrder[0])
+  })
+
+  it('shows the message and does not record the lesson when the words fail again', async () => {
+    await finishWalkWithFailedSave()
+    mockAddMet.mockRejectedValueOnce(new Error('disk'))
+    await press('Next lesson')
+
+    expect(toast.error).toHaveBeenCalledWith('Error', {
+      description: 'Failed to complete lesson. Please try again.',
+    })
+    expect(mockCompleteLesson).not.toHaveBeenCalled()
   })
 })

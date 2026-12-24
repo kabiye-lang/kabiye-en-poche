@@ -1,13 +1,15 @@
 import {
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
-  List,
   NumberField,
   SelectInput,
   TextField,
   TopToolbar,
 } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const UnitListActions = () => (
   <TopToolbar>
@@ -33,6 +35,7 @@ export const UnitList = () => (
       <TextField source="code" />
       <NumberField source="position" />
       <TextField source="status" />
+      <EditButton />
     </Datagrid>
   </List>
 )

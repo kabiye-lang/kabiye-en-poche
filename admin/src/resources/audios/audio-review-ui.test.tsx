@@ -22,13 +22,20 @@ vi.mock('@/supabase', () => {
   return {
     supabase: {
       from: () => builder,
-      storage: { from: () => ({ getPublicUrl: (path: string) => ({ data: { publicUrl: `https://files/${path}` } }) }) },
+      storage: {
+        from: () => ({
+          createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://files/${path}` }, error: null }),
+          copy: async () => ({ data: {}, error: null }),
+          remove: async () => ({ data: [], error: null }),
+        }),
+      },
     },
   }
 })
 
 const { AudioEdit } = await import('./audio-edit')
 const { AudioList } = await import('./audio-list')
+const { PublishError } = await import('@/lib/audio-upload')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 // jsdom does not implement scrolling, which react-admin calls on navigation.
@@ -149,6 +156,37 @@ describe('audio edit form', () => {
   })
 })
 
+describe('an approval whose file did not reach the public bucket', () => {
+  it('can be saved again from the edit form without a reload, as its message says', async () => {
+    let row = audio({ id: 'a3' })
+    // The row is saved as approved, then the copy to the public bucket fails, once.
+    const update = vi.fn(async (_resource: string, params: { data: RaRecord }) => {
+      row = { ...row, ...params.data }
+      if (update.mock.calls.length === 1) throw new PublishError()
+      return { data: row }
+    })
+    await renderAdmin('/audios', {
+      getList: async () => ({ data: [row], total: 1 }),
+      getOne: async () => ({ data: row }),
+      update,
+    })
+    await click(await waitFor(() => byText('tbody button', 'Approve'), 'the Approve button'))
+    await waitFor(() => document.body.textContent?.includes('Open the recording and save it again'), 'the message')
+    await waitFor(() => byText('tbody td', 'approved'), 'the refreshed list')
+
+    await click(await waitFor(() => byText('tbody a', 'Edit'), 'the Edit link'))
+    await waitFor(() => document.querySelector('audio[src$="a3.wav"]'), 'the edit form')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50))) // the refetch of the row
+    await click(byText('button', 'Save') as HTMLElement)
+    await waitFor(() => update.mock.calls.length > 1, 'the second save')
+
+    // The data provider refuses a save whose opened status is not the stored one.
+    const [, params] = update.mock.calls[1] as unknown as [string, { data: RaRecord; previousData: RaRecord }]
+    expect(params.previousData.status).toBe('approved')
+    expect(params.data.status).toBe('approved')
+  })
+})
+
 describe('audio list bulk approve', () => {
   it('sends a reviewed snapshot for a row selected on another page', async () => {
     const rows = [audio({ id: 'p1' }), audio({ id: 'p2' })]
@@ -177,5 +215,14 @@ describe('audio list bulk approve', () => {
     const [, params] = updateMany.mock.calls[0] as unknown as [string, { ids: unknown[]; meta: { reviewed: object } }]
     expect(params.ids).toEqual(['p1', 'p2'])
     expect(Object.keys(params.meta.reviewed).sort()).toEqual(['p1', 'p2'])
+  })
+})
+
+describe('audio list filters', () => {
+  it('shows the search field and the status field without a click', async () => {
+    await renderAdmin('/audios', { getList: async () => ({ data: [audio({ id: 'f1' })], total: 1 }) })
+    await waitFor(() => byText('tbody td', 'audio f1'), 'the list')
+    expect(document.querySelector('input[name="q"]')).not.toBeNull()
+    expect(document.querySelector('input[name="status"]')).not.toBeNull()
   })
 })

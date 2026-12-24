@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { useSaveFailure } from '@/hooks/use-save-failure'
+import { useUnsavedWork } from '@/hooks/use-unsaved-work'
+import { audioSearchFilter } from '@/lib/audio-search'
 import { trimSilence } from '@/lib/audio-trim'
-import { getAudioPublicUrl, uploadAudio } from '@/lib/audio-upload'
+import { assertAudioSize, getAudioPublicUrl, recordingFileName, uploadAudio } from '@/lib/audio-upload'
 import { supabase } from '@/supabase'
 
 interface AudioRecord {
@@ -19,50 +22,60 @@ interface AudioPickerModalProps {
   onSelect: (_url: string) => void
 }
 
+/** The most recordings the picker shows. It asks for one more, to know when the list is cut. */
+const MAX_SHOWN = 50
+
 export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalProps) {
   const [tab, setTab] = useState<'search' | 'record'>('search')
   const [audios, setAudios] = useState<AudioRecord[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  // Counts the clicks on Search, each of which runs the same search again.
+  const [attempt, setAttempt] = useState(0)
   const [recording, setRecording] = useState(false)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
   const [uploading, setUploading] = useState(false)
+  const submitting = useRef(false)
   const [trimEnabled, setTrimEnabled] = useState(true)
   const [recordName, setRecordName] = useState('')
   const [recordDescription, setRecordDescription] = useState('')
   const [recordTags, setRecordTags] = useState('')
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
-
-  const fetchAudios = useCallback(async () => {
-    setLoading(true)
-    let query = supabase
-      .from('audios')
-      .select('id, storage_path, name, description, tags')
-      // Lesson editors may only pick reviewed native recordings, never TTS or unreviewed files.
-      .filter('status', 'eq', 'approved')
-      .filter('source', 'eq', 'native')
-      .order('created_at', { ascending: false })
-      .limit(50)
-    if (search.trim()) {
-      const term = search.trim()
-      query = query.or(`name.ilike.%${term}%,tags.cs.{"${term.replace(/"/g, '')}"}`)
-    }
-    const { data, error } = await query
-    if (error) {
-      console.error(error)
-      setAudios([])
-    } else {
-      setAudios(data || [])
-    }
-    setLoading(false)
-  }, [search])
+  const saveFailure = useSaveFailure()
+  // A closed picker keeps its recording, so this runs before the `open` test below.
+  useUnsavedWork(recording || recordedBlob !== null)
 
   useEffect(() => {
-    if (open && tab === 'search') {
-      fetchAudios()
+    if (!open || tab !== 'search') return
+    let cancelled = false
+    setLoading(true)
+    const timer = setTimeout(async () => {
+      let query = supabase
+        .from('audios')
+        .select('id, storage_path, name, description, tags')
+        // Lesson editors may only pick reviewed native recordings, never TTS or unreviewed files.
+        .filter('status', 'eq', 'approved')
+        .filter('source', 'eq', 'native')
+        .order('created_at', { ascending: false })
+        .limit(MAX_SHOWN + 1)
+      const filter = audioSearchFilter(search)
+      if (filter) query = query.or(filter)
+      const { data, error } = await query
+      if (cancelled) return
+      if (error) console.error(error)
+      setAudios(data ?? [])
+      setFailed(!!error)
+      setLoading(false)
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
     }
-  }, [open, tab, fetchAudios])
+  }, [open, tab, search, attempt])
+
+  const searchAgain = () => setAttempt((n) => n + 1)
 
   const startRecording = async () => {
     try {
@@ -92,30 +105,25 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   }
 
   const handleUpload = async () => {
-    if (!recordedBlob) return
-    const tagsArr = recordTags
-      ? recordTags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : []
-    if (tagsArr.length === 0) {
-      alert('At least one tag is required to find audios later')
-      return
-    }
+    // A ref, not the state: two clicks in one render both read the old state.
+    if (!recordedBlob || submitting.current) return
+    submitting.current = true
     setUploading(true)
     try {
-      let blob: Blob
-      let fileName: string
-      if (trimEnabled) {
-        blob = await trimSilence(recordedBlob)
-        fileName = (recordName.trim() || `audio-${Date.now()}`) + '.wav'
-      } else {
-        blob = recordedBlob
-        fileName = (recordName.trim() || `audio-${Date.now()}`) + '.webm'
+      const tagsArr = recordTags
+        ? recordTags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      if (tagsArr.length === 0) {
+        alert('At least one tag is required to find audios later')
+        return
       }
+      const blob = trimEnabled ? await trimSilence(recordedBlob) : recordedBlob
+      assertAudioSize(blob)
       await uploadAudio(blob, {
-        name: fileName,
+        name: recordingFileName(recordName, blob),
         description: recordDescription.trim() || undefined,
         tags: tagsArr,
       })
@@ -125,10 +133,16 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
       setTab('search')
     } catch (err) {
       console.error(err)
-      alert(err instanceof Error ? err.message : 'Upload failed')
+      alert(saveFailure(err))
     } finally {
+      submitting.current = false
       setUploading(false)
     }
+  }
+
+  // The modal sits inside the form of the page: Enter in a field must not save that page.
+  const keepEnterInModal = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
   }
 
   const handleSelect = (storagePath: string) => {
@@ -140,7 +154,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onKeyDown={keepEnterInModal}>
       <div className="bg-background max-h-[85vh] w-full max-w-lg overflow-hidden rounded-lg shadow-xl">
         <div className="border-border flex border-b px-4 py-2">
           <button
@@ -169,18 +183,27 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
                 placeholder="Search by name..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && fetchAudios()}
+                onKeyDown={(e) => e.key === 'Enter' && searchAgain()}
               />
-              <button type="button" onClick={fetchAudios} className="text-primary text-sm hover:underline">
+              <button type="button" onClick={searchAgain} className="text-primary text-sm hover:underline">
                 Search
               </button>
               {loading ? (
                 <p className="text-muted-foreground text-sm">Loading...</p>
+              ) : failed ? (
+                <p role="alert" className="text-sm text-red-700">
+                  Could not search the recordings. Try again.
+                </p>
               ) : audios.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No approved native audios found</p>
               ) : (
                 <div className="space-y-2">
-                  {audios.map((a) => (
+                  {audios.length > MAX_SHOWN && (
+                    <p className="text-muted-foreground text-sm">
+                      Only the {MAX_SHOWN} newest recordings are shown. Type more of the name to find an older one.
+                    </p>
+                  )}
+                  {audios.slice(0, MAX_SHOWN).map((a) => (
                     <div key={a.id} className="border-input flex items-center justify-between rounded border p-2">
                       <div>
                         <p className="font-medium">{a.name}</p>

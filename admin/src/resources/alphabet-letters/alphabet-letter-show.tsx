@@ -1,4 +1,6 @@
-import { DateField, NumberField, Show, SimpleShowLayout, TextField } from 'react-admin'
+import { DateField, NumberField, SimpleShowLayout, TextField } from 'react-admin'
+
+import { Show } from '@/components/pages'
 
 export const AlphabetLetterShow = () => (
   <Show>

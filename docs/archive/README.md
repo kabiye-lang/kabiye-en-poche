@@ -17,3 +17,19 @@ Shipped or dropped specs and task lists. Archived files stay as written; new wor
 | SPEC-ios-dynamic-frameworks.md | Shipped (#107): iOS builds with dynamic frameworks for Firebase 27 (SPM-only). forceStaticLinking, with-firebase-configure and the unused auth pod were removed | 2026-11 |
 | SPEC-speaker-spot-letter.md | Shipped (#109): the speaker path gets app-built "spot the letter" steps (2+ Kabiyè-only letters, no authored spelling, at most 3 per lesson, not counted as practised or spelled): 112 lessons, 179 steps | 2026-11 |
 | review-notes-feat-speaker-spot-letter.md | Review notes of feat/speaker-spot-letter: same-vendor SHIP, 1 P2 open for the owner (the Finish review line counts built steps), 4 P3 | 2026-11 |
+| audio-bucket-private.md | Replaced by `docs/archive/SPEC-audio-private-review-bucket.md` (its option 2: a private bucket for review, the public one for approved recordings) | 2026-12 |
+| SPEC-admin-audio-extension.md | Shipped to `develop`: audio files keep the right type and file ending | 2026-12 |
+| SPEC-admin-audio-saves.md | Shipped to `develop`: audio saves in the admin cannot be lost or doubled | 2026-12 |
+| SPEC-admin-audio-search.md | Shipped to `develop`: search in the audio list | 2026-12 |
+| SPEC-admin-delete-sections.md | Shipped to `develop`: deleting a lesson section | 2026-12 |
+| SPEC-admin-edit-conflicts.md | Shipped to `develop`: a save says when someone else changed the record | 2026-12 |
+| SPEC-admin-layout-keyboard.md | Shipped to `develop`: admin layout and keyboard use | 2026-12 |
+| SPEC-admin-lesson-activities.md | Shipped to `develop`: editing lesson activities | 2026-12 |
+| SPEC-admin-markdown-safe.md | Shipped to `develop`: the Markdown editor shows no unsafe content | 2026-12 |
+| SPEC-admin-required-text.md | Shipped to `develop`: required text fields | 2026-12 |
+| SPEC-admin-true-messages.md | Shipped to `develop`: the admin says what failed and keeps the typed text | 2026-12 |
+| SPEC-admin-unsaved-work.md | Shipped to `develop`: a question before unsaved text is lost | 2026-12 |
+| SPEC-app-progress-kept.md | Shipped to `develop`: damaged progress data in the app is set aside, not lost | 2026-12 |
+| SPEC-audio-private-review-bucket.md | Shipped to `develop`: recordings stay private until an admin approves them | 2026-12 |
+| SPEC-website-phone.md | Shipped to `develop`: the website on a phone; contact links go to GitHub | 2026-12 |
+| *-log.md | Run notes of the specs above | 2026-12 |

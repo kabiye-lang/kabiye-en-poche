@@ -2,12 +2,14 @@ import {
   BooleanField,
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
-  List,
   NumberField,
   TextField,
   TopToolbar,
 } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const CmsPageListActions = () => (
   <TopToolbar>
@@ -24,6 +26,7 @@ export const CmsPageList = () => (
       <TextField source="title_fr" label="Title (FR)" />
       <NumberField source="sort_order" />
       <BooleanField source="is_active" />
+      <EditButton />
     </Datagrid>
   </List>
 )

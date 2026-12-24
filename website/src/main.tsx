@@ -10,6 +10,7 @@ import App from "./App";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource/andika/400.css";
 import "@fontsource/andika/700.css";
+import "./kabiye-letters.css";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(

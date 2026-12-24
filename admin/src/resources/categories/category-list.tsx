@@ -1,4 +1,6 @@
-import { CreateButton, Datagrid, ExportButton, List, ReferenceField, TextField, TopToolbar } from 'react-admin'
+import { CreateButton, Datagrid, EditButton, ExportButton, ReferenceField, TextField, TopToolbar } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const CategoryListActions = () => (
   <TopToolbar>
@@ -12,6 +14,7 @@ export const CategoryList = () => (
     <Datagrid rowClick="edit" bulkActionButtons={false}>
       <TextField source="name" />
       <ReferenceField source="parent_category" reference="categories" link="show" />
+      <EditButton />
     </Datagrid>
   </List>
 )

@@ -1,4 +1,6 @@
-import { ArrayField, NumberField, ReferenceField, Show, SimpleShowLayout, TextField } from 'react-admin'
+import { ArrayField, NumberField, ReferenceField, SimpleShowLayout, TextField } from 'react-admin'
+
+import { Show } from '@/components/pages'
 
 export const LessonShow = () => (
   <Show>

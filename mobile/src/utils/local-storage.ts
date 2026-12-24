@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
+import { damagedKey, readListForWrite } from './stored-list'
+
 const PROGRESS_KEY = 'user_progress'
 
 export interface LocalProgress {
@@ -8,12 +10,21 @@ export interface LocalProgress {
   score?: number
 }
 
+/** A wrong `score` does not count: a finished lesson is worth more than its score. */
+function isLocalProgress(item: unknown): item is LocalProgress {
+  if (typeof item !== 'object' || item === null) return false
+  const { lessonId, completedAt } = item as Partial<LocalProgress>
+  return typeof lessonId === 'string' && typeof completedAt === 'string'
+}
+
 export const localProgressStorage = {
-  // Get all progress
+  // Get all progress, to show it. Never write this list back: a failed read gives [], and
+  // entries that are not valid are skipped, or one `null` would stop the path from loading.
   async getAll(): Promise<LocalProgress[]> {
     try {
       const data = await AsyncStorage.getItem(PROGRESS_KEY)
-      return data ? JSON.parse(data) : []
+      const parsed = data ? JSON.parse(data) : []
+      return Array.isArray(parsed) ? parsed.filter(isLocalProgress) : []
     } catch (error) {
       console.error('Error getting progress from storage:', error)
       return []
@@ -34,7 +45,7 @@ export const localProgressStorage = {
   // Save progress for a lesson
   async saveLessonProgress(lessonId: string, score?: number): Promise<void> {
     try {
-      const allProgress = await this.getAll()
+      const allProgress = await readListForWrite(PROGRESS_KEY, isLocalProgress)
       const existingIndex = allProgress.findIndex((p) => p.lessonId === lessonId)
 
       const newProgress: LocalProgress = {
@@ -59,7 +70,7 @@ export const localProgressStorage = {
   // Remove progress for a lesson
   async removeLessonProgress(lessonId: string): Promise<void> {
     try {
-      const allProgress = await this.getAll()
+      const allProgress = await readListForWrite(PROGRESS_KEY, isLocalProgress)
       const filteredProgress = allProgress.filter((p) => p.lessonId !== lessonId)
       await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(filteredProgress))
     } catch (error) {
@@ -68,10 +79,10 @@ export const localProgressStorage = {
     }
   },
 
-  // Clear all progress
+  // Clear all progress, with the copy of any damaged text
   async clearAll(): Promise<void> {
     try {
-      await AsyncStorage.removeItem(PROGRESS_KEY)
+      await AsyncStorage.multiRemove([PROGRESS_KEY, damagedKey(PROGRESS_KEY)])
     } catch (error) {
       console.error('Error clearing all progress:', error)
       throw error

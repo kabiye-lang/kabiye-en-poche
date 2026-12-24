@@ -1,7 +1,6 @@
 import {
   CreateButton,
   Datagrid,
-  Edit,
   EditButton,
   FormTab,
   NumberField,
@@ -15,6 +14,11 @@ import {
   TextInput,
   useRecordContext,
 } from 'react-admin'
+
+import { EditToolbar } from '@/components/edit-toolbar'
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { Edit, LoadedList } from '@/components/pages'
+import { requiredText } from '@/lib/required-text'
 
 const difficultyChoices = [
   { id: 'beginner', name: 'Beginner' },
@@ -43,10 +47,11 @@ const CreateRelatedActivityButton = () => {
 
 export const LessonEdit = () => (
   <Edit mutationMode="pessimistic">
-    <TabbedForm>
+    <TabbedForm toolbar={<EditToolbar />}>
       <FormTab label="Lesson info">
-        <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-        <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
+        <FormUnsavedWork />
+        <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+        <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
         <ReferenceInput source="unit_id" reference="units" sort={{ field: 'position', order: 'ASC' }}>
           <SelectInput optionText="title_en" validate={[required()]} />
         </ReferenceInput>
@@ -56,24 +61,40 @@ export const LessonEdit = () => (
       </FormTab>
 
       <FormTab label="Contents">
-        <ReferenceManyField reference="lesson_contents" target="lesson_id" label={false}>
-          <Datagrid rowClick="edit" bulkActionButtons={false}>
-            <TextField source="title_en" label="Title (EN)" />
-            <NumberField source="position" />
-            <EditButton />
-          </Datagrid>
+        <ReferenceManyField
+          reference="lesson_contents"
+          target="lesson_id"
+          label={false}
+          sort={{ field: 'position', order: 'ASC' }}
+          queryOptions={{ retry: false }}
+        >
+          <LoadedList>
+            <Datagrid rowClick="edit" bulkActionButtons={false}>
+              <TextField source="title_en" label="Title (EN)" />
+              <NumberField source="position" />
+              <EditButton />
+            </Datagrid>
+          </LoadedList>
         </ReferenceManyField>
         <CreateRelatedContentButton />
       </FormTab>
 
       <FormTab label="Activities">
-        <ReferenceManyField reference="lesson_activities" target="lesson_id" label={false}>
-          <Datagrid rowClick="edit" bulkActionButtons={false}>
-            <TextField source="activity_type" label="Type" />
-            <TextField source="question_en" label="Question (EN)" />
-            <NumberField source="position" />
-            <EditButton />
-          </Datagrid>
+        <ReferenceManyField
+          reference="lesson_activities"
+          target="lesson_id"
+          label={false}
+          sort={{ field: 'position', order: 'ASC' }}
+          queryOptions={{ retry: false }}
+        >
+          <LoadedList>
+            <Datagrid rowClick="edit" bulkActionButtons={false}>
+              <TextField source="activity_type" label="Type" />
+              <TextField source="question_en" label="Question (EN)" />
+              <NumberField source="position" />
+              <EditButton />
+            </Datagrid>
+          </LoadedList>
         </ReferenceManyField>
         <CreateRelatedActivityButton />
       </FormTab>

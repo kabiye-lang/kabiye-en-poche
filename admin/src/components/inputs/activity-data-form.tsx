@@ -8,6 +8,7 @@ import { useInput } from 'ra-core'
 import { AudioUrlField } from '@/components/audio-url-field'
 import { FormError } from '@/components/form-error'
 import { Input } from '@/components/ui/input'
+import { answersByLanguage, multipleChoiceError } from '@/lib/multiple-choice'
 
 type ActivityType =
   | 'audio'
@@ -108,14 +109,7 @@ export function validateActivityData(value: unknown, values?: { activity_type?: 
         return 'Sentence (EN or FR) is required. Use ___ for the blank.'
       break
     case 'multiple_choice':
-      // At least one set of options and matching correct_answer
-      const opts = data.options as Record<string, string[]>
-      const correct = data.correct_answer as Record<string, string>
-      if (!opts || typeof opts !== 'object') return 'Options are required (kbp, en, or fr)'
-      const hasOpts = (opts.kbp?.length ?? 0) > 0 || (opts.en?.length ?? 0) > 0 || (opts.fr?.length ?? 0) > 0
-      if (!hasOpts) return 'At least one set of options is required'
-      if (!correct || typeof correct !== 'object') return 'Correct answer is required'
-      break
+      return multipleChoiceError(data)
     case 'spell':
       if (!data.answer) return 'The Kabiyè spelling is required'
       if (!readLocalised(data, 'gloss', 'en') && !readLocalised(data, 'gloss', 'fr'))
@@ -146,6 +140,8 @@ export function validateActivityData(value: unknown, values?: { activity_type?: 
   }
   return undefined
 }
+// Every type needs some data. React-admin reads this to put the star on the label.
+validateActivityData.isRequired = true
 
 /** Renders a list of string inputs with add/remove */
 function StringArrayField({
@@ -239,7 +235,7 @@ function AudioFields({ data, onChange }: { data: ActivityData; onChange: (d: Act
     <div className="space-y-4">
       <div>
         <AudioUrlField
-          label="Audio URL"
+          label="Audio URL *"
           value={(data.audioUrl ?? data.audio_url ?? '') as string}
           onChange={(v) => upd('audioUrl', v)}
         />
@@ -450,8 +446,11 @@ function FillBlankFields({ data, onChange }: { data: ActivityData; onChange: (d:
 }
 
 function MultipleChoiceFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
-  const opts = (data.options ?? {}) as Record<string, string[]>
-  const correct = (data.correct_answer ?? {}) as Record<string, string>
+  // Another activity type stores a flat list: spreading it would leave numeric keys next to the languages.
+  const opts = (
+    data.options && typeof data.options === 'object' && !Array.isArray(data.options) ? data.options : {}
+  ) as Record<string, string[]>
+  const correct = answersByLanguage(data)
 
   const updOpts = (lang: string, v: string[]) => onChange({ ...data, options: { ...opts, [lang]: v } })
   const updCorrect = (lang: string, v: string) => onChange({ ...data, correct_answer: { ...correct, [lang]: v } })
@@ -535,7 +534,7 @@ function TrueFalseFields({ data, onChange }: { data: ActivityData; onChange: (d:
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-sm font-medium">Correct answer (true/false)</label>
+        <label className="text-sm font-medium">Correct answer (true/false) *</label>
         <select
           value={String(data.answer ?? '')}
           onChange={(e) => upd('answer', e.target.value === 'true')}
@@ -747,9 +746,16 @@ function ReadChooseFields({ data, onChange }: { data: ActivityData; onChange: (d
 }
 
 export function ActivityDataFormInput(props: InputProps) {
-  const { field, fieldState } = useInput(props)
-  const { watch } = useFormContext()
+  const { field, fieldState, formState, isRequired } = useInput(props)
+  const { watch, trigger } = useFormContext()
   const activityType = watch('activity_type') as ActivityType | undefined
+
+  // The rule of this field depends on the type, but the form checks a field only when that field
+  // changes. Before the first save nothing is checked.
+  const { isSubmitted } = formState
+  useEffect(() => {
+    if (isSubmitted) void trigger(field.name)
+  }, [activityType, isSubmitted, trigger, field.name])
 
   const [local, setLocal] = useState<ActivityData>(() =>
     typeof field.value === 'object' && field.value !== null ? (field.value as ActivityData) : {}
@@ -820,7 +826,12 @@ export function ActivityDataFormInput(props: InputProps) {
 
   return (
     <div className="space-y-2">
-      {props.label && <label className="text-sm leading-none font-medium">{props.label}</label>}
+      {props.label && (
+        <label className="text-sm leading-none font-medium">
+          {props.label}
+          {isRequired && ' *'}
+        </label>
+      )}
       <div className="border-input bg-muted/30 rounded-md border p-4">{content}</div>
       {props.helperText && <p className="text-muted-foreground text-sm">{props.helperText}</p>}
       <FormError fieldState={fieldState} />

@@ -2,27 +2,27 @@ import type { AudioReviewFields } from '@/lib/audio-review'
 import type { RaRecord } from 'react-admin'
 
 import { useEffect, useRef, useState } from 'react'
-import {
-  DeleteButton,
-  Edit,
-  ShowButton,
-  TopToolbar,
-  useNotify,
-  useRecordContext,
-  useRedirect,
-  useUpdate,
-} from 'react-admin'
+import { DeleteButton, ShowButton, TopToolbar, useNotify, useRecordContext, useRedirect, useUpdate } from 'react-admin'
 
+import { Edit } from '@/components/pages'
+import { PrivateAudio } from '@/components/private-audio'
 import { Input } from '@/components/ui/input'
+import { useMounted } from '@/hooks/use-mounted'
+import { useSaveFailure } from '@/hooks/use-save-failure'
+import { useSaveLock } from '@/hooks/use-save-lock'
+import { discardAfterDelete, useUnsavedWork } from '@/hooks/use-unsaved-work'
 import {
   checkApproval,
   DEFAULT_AUDIO_REVIEW,
+  GUARDED_COLUMNS,
   matchesReviewed,
+  normaliseAudio,
   readAudioReview,
   reviewedSnapshot,
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { deleteAudioFromStorage, getAudioPublicUrl, uploadAudioToStorage } from '@/lib/audio-upload'
+import { assertAudioSize, deleteTake, PublishError, recordingFileName, uploadAudioToStorage } from '@/lib/audio-upload'
+import { PlainError, plainError } from '@/lib/error-message'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -36,6 +36,7 @@ const AudioEditActions = () => (
     <ShowButton />
     <DeleteButton
       mutationMode="pessimistic"
+      mutationOptions={discardAfterDelete}
       confirmTitle={deleteConfirmTitle}
       confirmContent={deleteConfirmContent}
       confirmColor="warning"
@@ -43,11 +44,20 @@ const AudioEditActions = () => (
   </TopToolbar>
 )
 
+/** The text fields as the form shows them: `tags` is an array in the record. */
+const textDraft = (record: RaRecord) => ({
+  name: record.name ?? '',
+  description: record.description ?? '',
+  tags: Array.isArray(record.tags) ? record.tags.join(', ') : '',
+})
+
 function AudioEditForm() {
   const record = useRecordContext()
   const notify = useNotify()
   const redirect = useRedirect()
   const [update] = useUpdate()
+  const mounted = useMounted()
+  const saveFailure = useSaveFailure()
   const [replaceMode, setReplaceMode] = useState<ReplaceMode>('keep')
   const [file, setFile] = useState<File | null>(null)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
@@ -58,6 +68,7 @@ function AudioEditForm() {
   const [tags, setTags] = useState('')
   const [review, setReview] = useState<AudioReviewFields>(DEFAULT_AUDIO_REVIEW)
   const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
   // The record as it was when the draft was filled in: what the reviewer is looking at.
   const [opened, setOpened] = useState<RaRecord | null>(null)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
@@ -65,16 +76,18 @@ function AudioEditForm() {
 
   // React-admin can render a cached record first and the refetched one after. The draft
   // follows the record it was filled from. When a refetch shows another file, kind, text,
-  // key, lexeme or source, the draft is reset to it, so a stale Approved is never saved
-  // against a recording the reviewer has not heard.
+  // key, lexeme, source or status, the draft is reset to it, so a stale Approved is never
+  // saved against a recording the reviewer has not heard. These are the columns the data
+  // provider checks: a draft that differs in one of them could never be saved.
   useEffect(() => {
     if (!record || saving) return
     const sameRow = opened?.id === record.id
-    if (sameRow && matchesReviewed(record, reviewedSnapshot(opened))) return
+    if (sameRow && matchesReviewed(record, reviewedSnapshot(opened, GUARDED_COLUMNS))) return
     setOpened(record)
-    setName(record.name ?? '')
-    setDescription(record.description ?? '')
-    setTags(Array.isArray(record.tags) ? record.tags.join(', ') : '')
+    const text = textDraft(record)
+    setName(text.name)
+    setDescription(text.description)
+    setTags(text.tags)
     setReview(readAudioReview(record))
     if (sameRow) {
       notify('This recording changed since you opened it. The form now shows the current version: review it again.', {
@@ -82,6 +95,21 @@ function AudioEditForm() {
       })
     }
   }, [record, opened, saving, notify])
+
+  const isChanged = (from: RaRecord) => {
+    const text = textDraft(from)
+    return (
+      name !== text.name ||
+      description !== text.description ||
+      tags !== text.tags ||
+      !matchesReviewed(normaliseAudio({ ...review }), normaliseAudio({ ...readAudioReview(from) }))
+    )
+  }
+  // `opened` is null until the draft is filled in: an untouched page has no unsaved work.
+  const fields = useSaveLock<HTMLDivElement>(saving)
+  const { release } = useUnsavedWork(
+    recording || file !== null || recordedBlob !== null || (opened !== null && isChanged(opened))
+  )
 
   const startRecording = async () => {
     try {
@@ -115,73 +143,73 @@ function AudioEditForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!record) return
-
-    const tagsArr = tags
-      ? tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : []
-    if (tagsArr.length === 0) {
-      notify('At least one tag is required to find audios later', { type: 'warning' })
-      return
-    }
-    const payload: Record<string, unknown> = {
-      name: name.trim() || record.name,
-      description: description.trim() || null,
-      tags: tagsArr,
-      ...review,
-    }
-    // Check before any upload, so a refused approval leaves no orphan file in storage.
-    const blocker =
-      review.status === 'approved'
-        ? await checkApproval({ ...opened, ...review }).catch((err: Error) => err.message)
-        : null
-    if (blocker) {
-      notify(blocker, { type: 'warning' })
-      return
-    }
-
-    let newStoragePath: string | null = null
-    let newMimeType: string | undefined
-
-    if (replaceMode === 'upload' && file) {
-      const { storagePath, mimeType } = await uploadAudioToStorage(file, name.trim() || file.name)
-      newStoragePath = storagePath
-      newMimeType = mimeType
-      payload.name = name.trim() || file.name
-    } else if (replaceMode === 'record' && recordedBlob) {
-      let blob: Blob
-      let fileName: string
-      if (trimEnabled) {
-        blob = await trimSilence(recordedBlob)
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.wav'
-      } else {
-        blob = recordedBlob
-        fileName = (name.trim() || `audio-${Date.now()}`) + '.webm'
-      }
-      const { storagePath, mimeType } = await uploadAudioToStorage(blob, fileName)
-      newStoragePath = storagePath
-      newMimeType = mimeType
-      payload.name = name.trim() || fileName.replace(/\.(wav|webm)$/, '')
-    }
-
-    if (newStoragePath) {
-      payload.storage_path = newStoragePath
-      payload.mime_type = newMimeType || 'audio/webm'
-      payload.updated_at = new Date().toISOString()
-    }
-
+    // A ref, not the state: two clicks in one render both read the old state.
+    if (!record || submitting.current) return
+    submitting.current = true
     setSaving(true)
+    let leaving = false
     try {
+      const tagsArr = tags
+        ? tags
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      if (tagsArr.length === 0) {
+        notify('At least one tag is required to find audios later', { type: 'warning' })
+        return
+      }
+      const payload: Record<string, unknown> = {
+        name: name.trim() || record.name,
+        description: description.trim() || null,
+        tags: tagsArr,
+        ...review,
+      }
+      // Check before any upload, so a refused approval leaves no orphan file in storage.
+      const blocker =
+        review.status === 'approved'
+          ? await checkApproval({ ...opened, ...review }).catch((err: unknown) => saveFailure(err, false))
+          : null
+      if (blocker) {
+        notify(blocker, { type: 'warning' })
+        return
+      }
+
+      let newBlob: Blob | null = null
+      let fileName = ''
+      if (replaceMode === 'upload' && file) {
+        newBlob = file
+        fileName = name.trim() || file.name
+        payload.name = fileName
+      } else if (replaceMode === 'record' && recordedBlob) {
+        newBlob = trimEnabled ? await trimSilence(recordedBlob) : recordedBlob
+        fileName = recordingFileName(name, newBlob)
+        payload.name = name.trim() || fileName.replace(/\.(webm|wav|m4a|mp3|ogg)$/, '')
+      }
+
+      if (newBlob) {
+        assertAudioSize(newBlob)
+        const { storagePath, mimeType } = await uploadAudioToStorage(newBlob).catch((err: unknown) => {
+          // The row still has its old file, also when only the answer was lost.
+          const { message, status, body } = plainError(err)
+          throw new PlainError(
+            message.includes('Nothing was saved') ? message : `Nothing was saved. ${message}`,
+            status,
+            body
+          )
+        })
+        payload.storage_path = storagePath
+        payload.mime_type = mimeType || 'audio/webm'
+        payload.updated_at = new Date().toISOString()
+      }
+
       // returnPromise: the data provider can refuse the write, and the catch below must see it.
       // previousData is what the draft was filled from, not the latest refetch: the data
       // provider refuses the approval if the row no longer matches it.
       await update('audios', { id: record.id, data: payload, previousData: opened ?? record }, { returnPromise: true })
-      if (newStoragePath && record.storage_path) {
+      if (newBlob && record.storage_path) {
         try {
-          await deleteAudioFromStorage(record.storage_path)
+          await deleteTake(record.storage_path)
         } catch (err) {
           console.error('Failed to delete old audio from storage:', err)
         }
@@ -189,10 +217,22 @@ function AudioEditForm() {
       notify('ra.notification.updated', { messageArgs: { smart_count: 1 } })
       // saving stays true: the page leaves, and the refetch of the saved row must not
       // read as someone else's change.
-      redirect('list', 'audios')
+      leaving = true
+      release()
+      if (mounted.current) redirect('list', 'audios')
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
-      setSaving(false)
+      notify(saveFailure(err), { type: 'error' })
+      if (err instanceof PublishError) {
+        // The row is saved, so the page leaves as it does after a save.
+        leaving = true
+        release()
+        if (mounted.current) redirect('list', 'audios')
+      }
+    } finally {
+      if (!leaving) {
+        submitting.current = false
+        setSaving(false)
+      }
     }
   }
 
@@ -203,125 +243,131 @@ function AudioEditForm() {
 
   return (
     <form onSubmit={handleSubmit} className="max-w-md space-y-4 p-6">
-      <div>
-        <p className="text-muted-foreground text-sm font-medium">Current audio</p>
-        <audio controls src={getAudioPublicUrl(record.storage_path)} className="mt-1 w-full" />
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-medium">Replace audio</p>
-        {replaceMode !== 'keep' && (
-          <p className="text-muted-foreground mb-2 text-xs">
-            A new file is unreviewed: saving sets the status back to Pending.
-          </p>
-        )}
-        <div className="mb-2 flex gap-4">
-          <button
-            type="button"
-            onClick={() => {
-              setReplaceMode('keep')
-              clearReplace()
-            }}
-            className={`text-sm font-medium ${replaceMode === 'keep' ? 'text-primary' : 'text-muted-foreground'}`}
-          >
-            Keep current
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setReplaceMode('upload')
-              setRecordedBlob(null)
-            }}
-            className={`text-sm font-medium ${replaceMode === 'upload' ? 'text-primary' : 'text-muted-foreground'}`}
-          >
-            Upload new
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setReplaceMode('record')
-              setFile(null)
-            }}
-            className={`text-sm font-medium ${replaceMode === 'record' ? 'text-primary' : 'text-muted-foreground'}`}
-          >
-            Record new
-          </button>
+      <div ref={fields} className="space-y-4">
+        <div>
+          <p className="text-muted-foreground text-sm font-medium">Current audio</p>
+          <PrivateAudio path={record.storage_path} />
         </div>
-        {replaceMode === 'upload' && (
-          <input
-            type="file"
-            accept="audio/*"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="border-input block w-full rounded-md border px-3 py-2"
-          />
-        )}
-        {replaceMode === 'record' && (
-          <div className="space-y-2">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={trimEnabled} onChange={(e) => setTrimEnabled(e.target.checked)} />
-              <span className="text-sm">Trim silence at start/end</span>
-            </label>
-            {!recordedBlob ? (
-              recording ? (
-                <button
-                  type="button"
-                  onClick={stopRecording}
-                  className="rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600"
-                >
-                  Stop
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={startRecording}
-                  className="bg-primary hover:bg-primary/90 rounded px-4 py-2 text-white"
-                >
-                  Start recording
-                </button>
-              )
-            ) : (
-              <div className="space-y-2">
-                <audio controls src={URL.createObjectURL(recordedBlob)} className="w-full" />
-                <button type="button" onClick={clearReplace} className="text-muted-foreground text-sm hover:underline">
-                  Record again
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
 
-      <div>
-        <label className="text-sm font-medium">Name *</label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={record.name} className="mt-1" />
+        <div>
+          <p className="mb-2 text-sm font-medium">Replace audio</p>
+          {replaceMode !== 'keep' && (
+            <p className="text-muted-foreground mb-2 text-xs">
+              A new file is unreviewed: saving sets the status back to Pending.
+            </p>
+          )}
+          <div className="mb-2 flex gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setReplaceMode('keep')
+                clearReplace()
+              }}
+              className={`text-sm font-medium ${replaceMode === 'keep' ? 'text-primary' : 'text-muted-foreground'}`}
+            >
+              Keep current
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReplaceMode('upload')
+                setRecordedBlob(null)
+              }}
+              className={`text-sm font-medium ${replaceMode === 'upload' ? 'text-primary' : 'text-muted-foreground'}`}
+            >
+              Upload new
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReplaceMode('record')
+                setFile(null)
+              }}
+              className={`text-sm font-medium ${replaceMode === 'record' ? 'text-primary' : 'text-muted-foreground'}`}
+            >
+              Record new
+            </button>
+          </div>
+          {replaceMode === 'upload' && (
+            <input
+              type="file"
+              accept="audio/*,.webm,.ogg"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="border-input block w-full rounded-md border px-3 py-2"
+            />
+          )}
+          {replaceMode === 'record' && (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={trimEnabled} onChange={(e) => setTrimEnabled(e.target.checked)} />
+                <span className="text-sm">Trim silence at start/end</span>
+              </label>
+              {!recordedBlob ? (
+                recording ? (
+                  <button
+                    type="button"
+                    onClick={stopRecording}
+                    className="rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600"
+                  >
+                    Stop
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startRecording}
+                    className="bg-primary hover:bg-primary/90 rounded px-4 py-2 text-white"
+                  >
+                    Start recording
+                  </button>
+                )
+              ) : (
+                <div className="space-y-2">
+                  <audio controls src={URL.createObjectURL(recordedBlob)} className="w-full" />
+                  <button
+                    type="button"
+                    onClick={clearReplace}
+                    className="text-muted-foreground text-sm hover:underline"
+                  >
+                    Record again
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label className="text-sm font-medium">Name *</label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={record.name} className="mt-1" />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Description</label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Optional description"
+            className="border-input mt-1 w-full rounded-md border px-3 py-2"
+            rows={2}
+          />
+        </div>
+        <div>
+          <label className="text-sm font-medium">Tags *</label>
+          <Input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="Comma-separated tags (required)"
+            className="mt-1"
+          />
+        </div>
+        <AudioReviewFieldsInput value={review} onChange={setReview} />
       </div>
-      <div>
-        <label className="text-sm font-medium">Description</label>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Optional description"
-          className="border-input mt-1 w-full rounded-md border px-3 py-2"
-          rows={2}
-        />
-      </div>
-      <div>
-        <label className="text-sm font-medium">Tags *</label>
-        <Input
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="Comma-separated tags (required)"
-          className="mt-1"
-        />
-      </div>
-      <AudioReviewFieldsInput value={review} onChange={setReview} />
       <div className="flex gap-2">
         <button
           type="submit"
           disabled={saving || !canSave || !tags.trim()}
           className="bg-primary rounded px-4 py-2 text-white disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save'}
+          {!saving ? 'Save' : replaceMode === 'keep' ? 'Saving...' : 'Uploading…'}
         </button>
         <button type="button" onClick={() => redirect('list', 'audios')} className="rounded border px-4 py-2">
           Cancel
