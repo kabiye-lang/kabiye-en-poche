@@ -16,6 +16,10 @@ import {
   useRecordContext,
 } from 'react-admin'
 
+import { EditToolbar } from '@/components/edit-toolbar'
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { requiredText } from '@/lib/required-text'
+
 const difficultyChoices = [
   { id: 'beginner', name: 'Beginner' },
   { id: 'intermediate', name: 'Intermediate' },
@@ -43,10 +47,11 @@ const CreateRelatedActivityButton = () => {
 
 export const LessonEdit = () => (
   <Edit mutationMode="pessimistic">
-    <TabbedForm>
+    <TabbedForm toolbar={<EditToolbar />}>
       <FormTab label="Lesson info">
-        <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-        <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
+        <FormUnsavedWork />
+        <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+        <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
         <ReferenceInput source="unit_id" reference="units" sort={{ field: 'position', order: 'ASC' }}>
           <SelectInput optionText="title_en" validate={[required()]} />
         </ReferenceInput>

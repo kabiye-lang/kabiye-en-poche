@@ -1,4 +1,8 @@
-import { Edit, NumberInput, required, SelectInput, SimpleForm, TextInput } from 'react-admin'
+import { Edit, NumberInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
+
+import { EditToolbar } from '@/components/edit-toolbar'
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { requiredText } from '@/lib/required-text'
 
 const unitStatusChoices = [
   { id: 'available', name: 'Available' },
@@ -9,10 +13,11 @@ const unitStatusChoices = [
 
 export const UnitEdit = () => (
   <Edit mutationMode="pessimistic">
-    <SimpleForm>
-      <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-      <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
-      <TextInput source="code" validate={[required()]} />
+    <SimpleForm toolbar={<EditToolbar />}>
+      <FormUnsavedWork />
+      <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+      <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
+      <TextInput source="code" validate={[requiredText()]} />
       <TextInput source="description_en" label="Description (EN)" multiline />
       <TextInput source="description_fr" label="Description (FR)" multiline />
       <NumberInput source="position" />

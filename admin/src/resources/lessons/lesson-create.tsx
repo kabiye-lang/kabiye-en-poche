@@ -1,5 +1,8 @@
 import { Create, NumberInput, ReferenceInput, required, SelectInput, SimpleForm, TextInput } from 'react-admin'
 
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { requiredText } from '@/lib/required-text'
+
 const difficultyChoices = [
   { id: 'beginner', name: 'Beginner' },
   { id: 'intermediate', name: 'Intermediate' },
@@ -16,8 +19,9 @@ const statusChoices = [
 export const LessonCreate = () => (
   <Create redirect="edit">
     <SimpleForm>
-      <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-      <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
+      <FormUnsavedWork />
+      <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+      <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
       <ReferenceInput source="unit_id" reference="units" sort={{ field: 'position', order: 'ASC' }}>
         <SelectInput optionText="title_en" validate={[required()]} />
       </ReferenceInput>

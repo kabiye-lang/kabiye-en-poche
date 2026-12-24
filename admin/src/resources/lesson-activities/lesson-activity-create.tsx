@@ -10,6 +10,7 @@ import {
   useRedirect,
 } from 'react-admin'
 
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { ActivityDataFormInput, validateActivityData } from '@/components/inputs/activity-data-form'
 
 const activityTypeChoices = [
@@ -47,6 +48,7 @@ export const LessonActivityCreate = () => {
       }}
     >
       <SimpleForm>
+        <FormUnsavedWork />
         <ReferenceInput source="lesson_id" reference="lessons">
           <SelectInput optionText="title_en" validate={[required()]} />
         </ReferenceInput>

@@ -1,6 +1,22 @@
 @import 'tailwindcss';
 
+/* The complete files, not @fontsource/andika: it splits letters and tone marks, and Chromium misplaces the marks. */
+@font-face {
+  font-family: Andika;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/Andika_400Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Andika;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/Andika_700Bold.ttf') format('truetype');
+}
+
 @theme inline {
+  --font-sans: Andika, Geist, sans-serif;
   --color-background: #ffffff;
   --color-foreground: #0a0a0a;
   --color-card: #ffffff;
@@ -23,4 +39,16 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+
+/* The Markdown editor sets its own fonts. Its input and the layer under it need one font, or the caret drifts. */
+.w-md-editor-text-input,
+.w-md-editor-text-pre,
+.w-md-editor-text-pre > code {
+  font-family: var(--font-sans) !important;
+}
+
+.wmde-markdown {
+  font-family: var(--font-sans);
 }

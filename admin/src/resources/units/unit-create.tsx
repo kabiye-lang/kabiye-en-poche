@@ -1,4 +1,7 @@
-import { Create, NumberInput, required, SelectInput, SimpleForm, TextInput } from 'react-admin'
+import { Create, NumberInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
+
+import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { requiredText } from '@/lib/required-text'
 
 const unitStatusChoices = [
   { id: 'available', name: 'Available' },
@@ -10,9 +13,10 @@ const unitStatusChoices = [
 export const UnitCreate = () => (
   <Create>
     <SimpleForm>
-      <TextInput source="title_en" label="Title (EN)" validate={[required()]} />
-      <TextInput source="title_fr" label="Title (FR)" validate={[required()]} />
-      <TextInput source="code" validate={[required()]} />
+      <FormUnsavedWork />
+      <TextInput source="title_en" label="Title (EN)" validate={[requiredText()]} />
+      <TextInput source="title_fr" label="Title (FR)" validate={[requiredText()]} />
+      <TextInput source="code" validate={[requiredText()]} />
       <TextInput source="description_en" label="Description (EN)" multiline />
       <TextInput source="description_fr" label="Description (FR)" multiline />
       <NumberInput source="position" defaultValue={0} />

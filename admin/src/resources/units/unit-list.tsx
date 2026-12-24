@@ -1,6 +1,7 @@
 import {
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
   List,
   NumberField,
@@ -33,6 +34,7 @@ export const UnitList = () => (
       <TextField source="code" />
       <NumberField source="position" />
       <TextField source="status" />
+      <EditButton />
     </Datagrid>
   </List>
 )

@@ -1,23 +1,27 @@
 import { DateField, Show, SimpleShowLayout, TextField, useRecordContext } from 'react-admin'
 
+import { PrivateAudio } from '@/components/private-audio'
+import { isPlayable } from '@/lib/audio-review'
 import { getAudioPublicUrl } from '@/lib/audio-upload'
 
 const AudioPlayerField = () => {
   const record = useRecordContext()
   const path = record?.storage_path
   if (!path) return null
-  const url = getAudioPublicUrl(path)
+  const url = isPlayable(record) ? getAudioPublicUrl(path) : null
   return (
     <div className="mt-2">
-      <audio controls src={url} className="max-w-full" />
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary mt-1 block text-sm hover:underline"
-      >
-        {url}
-      </a>
+      <PrivateAudio path={path} />
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary mt-1 block text-sm hover:underline"
+        >
+          {url}
+        </a>
+      )}
     </div>
   )
 }

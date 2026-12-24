@@ -1,4 +1,4 @@
-import { CreateButton, Datagrid, ExportButton, List, NumberField, TextField, TopToolbar } from 'react-admin'
+import { CreateButton, Datagrid, EditButton, ExportButton, List, NumberField, TextField, TopToolbar } from 'react-admin'
 
 const AlphabetLetterListActions = () => (
   <TopToolbar>
@@ -14,6 +14,7 @@ export const AlphabetLetterList = () => (
       <TextField source="description_en" label="Description (EN)" />
       <TextField source="description_fr" label="Description (FR)" />
       <NumberField source="position" />
+      <EditButton />
     </Datagrid>
   </List>
 )

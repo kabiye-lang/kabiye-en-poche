@@ -747,9 +747,16 @@ function ReadChooseFields({ data, onChange }: { data: ActivityData; onChange: (d
 }
 
 export function ActivityDataFormInput(props: InputProps) {
-  const { field, fieldState } = useInput(props)
-  const { watch } = useFormContext()
+  const { field, fieldState, formState } = useInput(props)
+  const { watch, trigger } = useFormContext()
   const activityType = watch('activity_type') as ActivityType | undefined
+
+  // The rule of this field depends on the type, but the form checks a field only when that field
+  // changes. Before the first save nothing is checked.
+  const { isSubmitted } = formState
+  useEffect(() => {
+    if (isSubmitted) void trigger(field.name)
+  }, [activityType, isSubmitted, trigger, field.name])
 
   const [local, setLocal] = useState<ActivityData>(() =>
     typeof field.value === 'object' && field.value !== null ? (field.value as ActivityData) : {}

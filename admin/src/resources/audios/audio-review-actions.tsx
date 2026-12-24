@@ -43,9 +43,11 @@ const ReviewButton = ({ status, label }: { status: AudioStatus; label: string })
     try {
       await update('audios', { id: record.id, data: { status }, previousData: record }, { returnPromise: true })
       notify(`Audio ${status}`)
-      refresh()
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
+    } finally {
+      // After a failure too: the row can be saved while its file is not published.
+      refresh()
     }
   }
 

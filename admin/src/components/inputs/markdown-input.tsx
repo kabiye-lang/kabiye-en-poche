@@ -9,11 +9,16 @@ import '@uiw/react-md-editor/markdown-editor.css'
 import { FormError } from '@/components/form-error'
 
 export function MarkdownInput(props: InputProps) {
-  const { field, fieldState } = useInput(props)
+  const { field, fieldState, isRequired } = useInput(props)
 
   return (
     <div className="space-y-2" data-color-mode="light">
-      {props.label && <label className="text-sm leading-none font-medium">{props.label}</label>}
+      {props.label && (
+        <label className="text-sm leading-none font-medium">
+          {props.label}
+          {isRequired && ' *'}
+        </label>
+      )}
       <MDEditor
         value={field.value ?? ''}
         onChange={(value) => field.onChange(value ?? '')}

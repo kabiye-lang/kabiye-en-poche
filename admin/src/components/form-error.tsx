@@ -1,9 +1,14 @@
 import type { ControllerFieldState } from 'react-hook-form'
 
+import { useFormState } from 'react-hook-form'
+
 import { ValidationError } from 'ra-core'
 
 export const FormError = (props: { fieldState: ControllerFieldState }) => {
-  if (!props.fieldState.invalid || !props.fieldState.isTouched || !props.fieldState.error?.message) {
+  // The Markdown editor reports no blur, so its field is never touched.
+  const { isSubmitted } = useFormState()
+  const shown = props.fieldState.isTouched || isSubmitted
+  if (!props.fieldState.invalid || !shown || !props.fieldState.error?.message) {
     return null
   }
 

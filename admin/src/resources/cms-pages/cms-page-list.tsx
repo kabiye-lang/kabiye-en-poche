@@ -2,6 +2,7 @@ import {
   BooleanField,
   CreateButton,
   Datagrid,
+  EditButton,
   ExportButton,
   List,
   NumberField,
@@ -24,6 +25,7 @@ export const CmsPageList = () => (
       <TextField source="title_fr" label="Title (FR)" />
       <NumberField source="sort_order" />
       <BooleanField source="is_active" />
+      <EditButton />
     </Datagrid>
   </List>
 )

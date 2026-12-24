@@ -6,7 +6,7 @@ The admin panel supports:
 
 - **Record audio** in the browser (MediaRecorder)
 - **Trim silence** at start/end (Web Audio API → WAV)
-- **Upload** to Supabase Storage via Edge Function
+- **Upload** to the private `audio-takes` bucket via Edge Function
 - **Search & select** existing audios when entering `audio_url`
 - **Manage audios** (list, edit tags) in the Audios section
 
@@ -14,28 +14,32 @@ The admin panel supports:
 
 ### 1. Database
 
-Already in place on the live project: the `audios` table, the public `audios` bucket, its
-storage policies and the delete trigger (step 4). They were created in the dashboard and
-have no migration file in this repo — the `20240225…` migrations this page used to cite
-never existed — so there is nothing to push. The table is recorded in the pipeline
+Already in place on the live project: the `audios` table, the public `audios` bucket and the
+delete trigger (step 4). The private `audio-takes` bucket and the storage policies come from the
+migration in step 2. The others were created in the dashboard and have no migration file in this
+repo — the `20240225…` migrations this page used to cite never existed — so there is nothing to push. The table is recorded in the pipeline
 repository's schema capture, `kbp-content/supabase/migrations/00000000000000_captured_schema.sql`.
 Steps 2–4 describe setting up a new project.
 
-### 2. Create Storage Bucket
+### 2. Create Storage Buckets
 
-In Supabase Dashboard → Storage:
+In Supabase Dashboard → Storage, create the bucket **audios** and set it as **Public**. The app plays
+approved recordings by their public address.
 
-- Create bucket: **audios**
-- Set as **Public** (app needs to play audio files)
+Then run `kbp-content/supabase/migrations/20261223120000_audio_private_review_bucket.sql` in the SQL
+Editor, after `20261102120000_captured_security.sql`. It creates the private bucket **audio-takes**,
+the policies on `storage.objects` and two triggers:
 
-> Pending: a public bucket exposes pending recordings too. Fix it before audio goes live: `docs/tasks/audio-bucket-private.md`.
+| Bucket | Holds | Who reads | Who writes |
+|---|---|---|---|
+| `audio-takes` (private) | Every recording, until an admin deletes it | ADMIN, through a signed address of 1 hour | ADMIN uploads and deletes |
+| `audios` (public) | A copy of the approved native recordings, at the same path | Anyone who has the address. Only ADMIN lists the files | ADMIN uploads and deletes |
 
-The live project has these policies on `storage.objects` (`audios_storage_admin_upload`,
-`audios_storage_admin_update`, `audios_storage_admin_delete`, `audios_storage_public_select`);
-on a new project, create them:
-
-- **Admin upload**: authenticated users with `user_role = 'ADMIN'`
-- **Public read**: all users can read from `audios` bucket
+- `audio-takes` policies: `audio_takes_admin_select`, `audio_takes_admin_upload`, `audio_takes_admin_delete`.
+- `audios` policies: `audios_storage_admin_select`, `audios_storage_admin_upload`, `audios_storage_admin_delete`.
+- ADMIN means a signed-in user with `user_role = 'ADMIN'`. No policy lets anyone overwrite a file.
+- The database refuses a file in `audios` unless its row is approved and native. This applies to the dashboard and the service role too.
+- The database refuses to reject a recording, change its file or delete its row while its public copy exists. Remove the public copy first, then reject. The admin does this in the right order. Do the same in the SQL Editor.
 
 ### 3. Deploy Edge Function
 
@@ -49,7 +53,7 @@ npx supabase functions deploy upload-audio --no-verify-jwt
 
 ### 4. Trigger: Delete Storage on Row Delete (Optional)
 
-The trigger `on_audios_delete_storage` (function `delete_audio_from_storage`) deletes the storage file when an audios row is deleted (covers direct SQL/cascades; admin UI deletes from storage before DB). Uses `extensions.http` to call the Storage API directly—no edge function required. It exists on the live project; like the table, it has no migration file.
+The trigger `on_audios_delete_storage` (function `delete_audio_from_storage`) deletes the storage file when an audios row is deleted (covers direct SQL/cascades). It knows the public `audios` bucket only: the admin deletes the public copy, the row and the private file itself, and an SQL delete leaves the private file in `audio-takes`. Uses `extensions.http` to call the Storage API directly—no edge function required. It exists on the live project; like the table, it has no migration file.
 
 **One-time setup** – add secrets to Supabase Vault (Dashboard → Project Settings → Vault, or SQL Editor):
 
@@ -75,6 +79,7 @@ Get both from Dashboard → Project Settings → API.
 
 ## Flow
 
-1. **Record**: Click "Record" tab → Start → Stop → (optional) Trim silence → Name → Upload & select.
-2. **Search**: Click "Search" tab → filter by name → play → Select.
-3. URL is inserted into the field; data is stored in `audios` table and `audios` storage bucket.
+1. **Record**: Click "Record" tab → Start → Stop → (optional) Trim silence → Name → Upload.
+2. **Review**: a new recording is pending, in the `audios` table and the private `audio-takes` bucket. Listen to it in **Audios**, then approve it. The admin then copies the file to the public `audios` bucket.
+3. **Search**: Click "Search" tab → filter by name → play → Select. Only approved native recordings are listed, and their public URL is inserted into the field.
+4. **Reject**: the admin removes the public copy, then rejects the recording. The private file stays until an admin deletes the recording. A copy can stay in caches for about 1 hour.

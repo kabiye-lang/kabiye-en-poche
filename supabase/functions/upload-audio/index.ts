@@ -70,8 +70,9 @@ Deno.serve((req) =>
         global: { headers: { Authorization: authHeader } },
       })
 
+      // The private bucket: only the admin copies a recording to the public one, when it is approved.
       const arrayBuffer = await file.arrayBuffer()
-      const { error: uploadError } = await supabase.storage.from('audios').upload(storagePath, arrayBuffer, {
+      const { error: uploadError } = await supabase.storage.from('audio-takes').upload(storagePath, arrayBuffer, {
         contentType: file.type || 'audio/webm',
         upsert: false,
       })
@@ -83,9 +84,6 @@ Deno.serve((req) =>
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
       }
-
-      const { data: urlData } = supabase.storage.from('audios').getPublicUrl(storagePath)
-      const publicUrl = urlData.publicUrl
 
       const { data: row, error: insertError } = await supabase
         .from('audios')
@@ -101,7 +99,7 @@ Deno.serve((req) =>
 
       if (insertError) {
         console.error('DB insert error:', insertError)
-        await supabase.storage.from('audios').remove([storagePath])
+        await supabase.storage.from('audio-takes').remove([storagePath])
         return new Response(JSON.stringify({ error: 'Failed to save audio metadata', details: insertError.message }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -112,7 +110,6 @@ Deno.serve((req) =>
         JSON.stringify({
           id: row.id,
           storage_path: storagePath,
-          url: publicUrl,
           name: row.name,
           created_at: row.created_at,
         }),
