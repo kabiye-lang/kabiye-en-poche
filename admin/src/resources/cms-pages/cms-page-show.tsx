@@ -1,4 +1,6 @@
-import { BooleanField, DateField, NumberField, Show, SimpleShowLayout, TextField } from 'react-admin'
+import { BooleanField, DateField, NumberField, SimpleShowLayout, TextField } from 'react-admin'
+
+import { Show } from '@/components/pages'
 
 export const CmsPageShow = () => (
   <Show>

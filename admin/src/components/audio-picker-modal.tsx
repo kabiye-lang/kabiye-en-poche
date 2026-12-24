@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 import { audioSearchFilter } from '@/lib/audio-search'
 import { trimSilence } from '@/lib/audio-trim'
@@ -42,6 +43,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   const [recordTags, setRecordTags] = useState('')
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const saveFailure = useSaveFailure()
   // A closed picker keeps its recording, so this runs before the `open` test below.
   useUnsavedWork(recording || recordedBlob !== null)
 
@@ -131,7 +133,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
       setTab('search')
     } catch (err) {
       console.error(err)
-      alert(err instanceof Error ? err.message : 'Upload failed')
+      alert(saveFailure(err))
     } finally {
       submitting.current = false
       setUploading(false)

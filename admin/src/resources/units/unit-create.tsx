@@ -1,6 +1,7 @@
-import { Create, NumberInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
+import { NumberInput, SelectInput, SimpleForm, TextInput } from 'react-admin'
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { Create } from '@/components/pages'
 import { requiredText } from '@/lib/required-text'
 
 const unitStatusChoices = [

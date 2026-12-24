@@ -24,7 +24,14 @@ import lessons from './resources/lessons'
 import topics from './resources/topics'
 import units from './resources/units'
 
-const queryClient = new QueryClient()
+// 'always': a request without a network fails at once. By default it waits, and a write then runs
+// later by itself. TanStack turns the refetch on reconnect off with 'always', so it is set here.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always', refetchOnReconnect: true },
+    mutations: { networkMode: 'always' },
+  },
+})
 const i18nProvider = polyglotI18nProvider(() => mergeTranslations(englishMessages, raSupabaseEnglishMessages), 'en')
 
 const focusOutline = { outline: '2px solid #0a0a0a', outlineOffset: '2px' }
@@ -41,6 +48,8 @@ const myLightTheme = deepmerge(bwLightTheme, {
   },
   // The black and white theme has no ripple, which is Material UI's only focus mark.
   components: {
+    // Shows the line break between a sentence and the words of the server.
+    RaNotification: { defaultProps: { multiLine: true } },
     MuiButtonBase: {
       styleOverrides: {
         root: { '&.Mui-focusVisible': focusOutline },
@@ -82,7 +91,7 @@ const AdminApp = () => (
     <Resource name="lesson_activities" {...lessonActivities} />
     <Resource name="alphabet_letters" {...alphabetLetters} />
     <Resource name="audios" {...audios} />
-    <Resource name="cms_pages" {...cmsPages} />
+    <Resource name="cms_pages" recordRepresentation="title_en" {...cmsPages} />
     <Resource name="categories" {...categories} />
     <Resource name="topics" {...topics} />
   </Admin>

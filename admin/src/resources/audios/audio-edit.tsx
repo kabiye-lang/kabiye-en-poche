@@ -2,19 +2,13 @@ import type { AudioReviewFields } from '@/lib/audio-review'
 import type { RaRecord } from 'react-admin'
 
 import { useEffect, useRef, useState } from 'react'
-import {
-  DeleteButton,
-  Edit,
-  ShowButton,
-  TopToolbar,
-  useNotify,
-  useRecordContext,
-  useRedirect,
-  useUpdate,
-} from 'react-admin'
+import { DeleteButton, ShowButton, TopToolbar, useNotify, useRecordContext, useRedirect, useUpdate } from 'react-admin'
 
+import { Edit } from '@/components/pages'
 import { PrivateAudio } from '@/components/private-audio'
 import { Input } from '@/components/ui/input'
+import { useMounted } from '@/hooks/use-mounted'
+import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useSaveLock } from '@/hooks/use-save-lock'
 import { discardAfterDelete, useUnsavedWork } from '@/hooks/use-unsaved-work'
 import {
@@ -28,6 +22,7 @@ import {
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
 import { assertAudioSize, deleteTake, PublishError, recordingFileName, uploadAudioToStorage } from '@/lib/audio-upload'
+import { PlainError, plainError } from '@/lib/error-message'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
 
@@ -61,6 +56,8 @@ function AudioEditForm() {
   const notify = useNotify()
   const redirect = useRedirect()
   const [update] = useUpdate()
+  const mounted = useMounted()
+  const saveFailure = useSaveFailure()
   const [replaceMode, setReplaceMode] = useState<ReplaceMode>('keep')
   const [file, setFile] = useState<File | null>(null)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
@@ -171,7 +168,7 @@ function AudioEditForm() {
       // Check before any upload, so a refused approval leaves no orphan file in storage.
       const blocker =
         review.status === 'approved'
-          ? await checkApproval({ ...opened, ...review }).catch((err: Error) => err.message)
+          ? await checkApproval({ ...opened, ...review }).catch((err: unknown) => saveFailure(err, false))
           : null
       if (blocker) {
         notify(blocker, { type: 'warning' })
@@ -193,7 +190,13 @@ function AudioEditForm() {
       if (newBlob) {
         assertAudioSize(newBlob)
         const { storagePath, mimeType } = await uploadAudioToStorage(newBlob).catch((err: unknown) => {
-          throw new Error(`Nothing was saved. ${err instanceof Error ? err.message : 'Upload failed'}`)
+          // The row still has its old file, also when only the answer was lost.
+          const { message, status, body } = plainError(err)
+          throw new PlainError(
+            message.includes('Nothing was saved') ? message : `Nothing was saved. ${message}`,
+            status,
+            body
+          )
         })
         payload.storage_path = storagePath
         payload.mime_type = mimeType || 'audio/webm'
@@ -216,14 +219,14 @@ function AudioEditForm() {
       // read as someone else's change.
       leaving = true
       release()
-      redirect('list', 'audios')
+      if (mounted.current) redirect('list', 'audios')
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Update failed', { type: 'error' })
+      notify(saveFailure(err), { type: 'error' })
       if (err instanceof PublishError) {
         // The row is saved, so the page leaves as it does after a save.
         leaving = true
         release()
-        redirect('list', 'audios')
+        if (mounted.current) redirect('list', 'audios')
       }
     } finally {
       if (!leaving) {
@@ -288,7 +291,7 @@ function AudioEditForm() {
           {replaceMode === 'upload' && (
             <input
               type="file"
-            accept="audio/*,.webm,.ogg"
+              accept="audio/*,.webm,.ogg"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               className="border-input block w-full rounded-md border px-3 py-2"
             />
@@ -364,7 +367,7 @@ function AudioEditForm() {
           disabled={saving || !canSave || !tags.trim()}
           className="bg-primary rounded px-4 py-2 text-white disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save'}
+          {!saving ? 'Save' : replaceMode === 'keep' ? 'Saving...' : 'Uploading…'}
         </button>
         <button type="button" onClick={() => redirect('list', 'audios')} className="rounded border px-4 py-2">
           Cancel

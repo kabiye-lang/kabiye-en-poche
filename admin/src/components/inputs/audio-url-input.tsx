@@ -13,12 +13,17 @@ import { cn } from '@/lib/utils'
  * Input for audio URLs with optional picker (search/record from Supabase Storage).
  */
 export function AudioUrlInput(props: InputProps & { className?: string }) {
-  const { field, fieldState } = useInput(props)
+  const { field, fieldState, isRequired } = useInput(props)
   const [pickerOpen, setPickerOpen] = useState(false)
 
   return (
     <div className={cn('space-y-2', props.className)}>
-      {props.label && <label className="text-sm leading-none font-medium">{props.label}</label>}
+      {props.label && (
+        <label className="text-sm leading-none font-medium">
+          {props.label}
+          {isRequired && ' *'}
+        </label>
+      )}
       <div className="flex gap-2">
         <Input {...field} type="url" placeholder="https://... or use picker" className="flex-1" />
         <button

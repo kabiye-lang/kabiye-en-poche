@@ -1,5 +1,6 @@
-import { DateField, Show, SimpleShowLayout, TextField, useRecordContext } from 'react-admin'
+import { DateField, SimpleShowLayout, TextField, useRecordContext } from 'react-admin'
 
+import { Show } from '@/components/pages'
 import { PrivateAudio } from '@/components/private-audio'
 import { isPlayable } from '@/lib/audio-review'
 import { getAudioPublicUrl } from '@/lib/audio-upload'

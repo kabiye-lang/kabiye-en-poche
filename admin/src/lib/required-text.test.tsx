@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import type { ReactElement } from 'react'
 import type { DataProvider } from 'react-admin'
 
 import { act } from 'react'
-import { Admin, memoryStore, Resource } from 'react-admin'
+import { Admin, Create, memoryStore, Resource, SimpleForm } from 'react-admin'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 
@@ -36,7 +37,11 @@ afterEach(async () => {
 })
 
 // The fakes implement only the methods each screen calls.
-async function renderAdmin(entry: string | { pathname: string; state: object }, dataProvider: object) {
+async function renderAdmin(
+  entry: string | { pathname: string; state: object },
+  dataProvider: object,
+  custom: ReactElement | null = null
+) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -50,6 +55,7 @@ async function renderAdmin(entry: string | { pathname: string; state: object }, 
       <Resource name="topics" create={TopicCreate} />
       <Resource name="lessons" />
       <Resource name="lesson_contents" create={LessonContentCreate} />
+      {custom}
     </Admin>
   )
   const router = createMemoryRouter([{ path: '*', element }], { initialEntries: [entry] })
@@ -124,4 +130,26 @@ describe('text that a form requires', () => {
     expect(french.parentElement?.textContent).toContain('Required')
     expect(english.parentElement?.textContent).not.toContain('Required')
   })
+})
+
+it('puts a star on the required custom fields', async () => {
+  const { RaInput } = await import('@/components/ra-input')
+  const { AudioUrlInput } = await import('@/components/inputs/audio-url-input')
+  const { requiredText } = await import('@/lib/required-text')
+  const { ActivityDataFormInput, validateActivityData } = await import('@/components/inputs/activity-data-form')
+  const Fields = () => (
+    <Create>
+      <SimpleForm defaultValues={{ activity_type: 'audio' }}>
+        <RaInput source="name" label="Name" validate={requiredText()} />
+        <RaInput source="nickname" label="Nickname" />
+        <AudioUrlInput source="audio" label="Audio" validate={requiredText()} />
+        <ActivityDataFormInput source="data" label="Data" validate={validateActivityData} />
+      </SimpleForm>
+    </Create>
+  )
+  await renderAdmin('/custom/create', {}, <Resource name="custom" create={Fields} />)
+  await field('input[name="name"]')
+
+  const labels = [...document.querySelectorAll('label')].map((label) => label.textContent)
+  expect(labels).toEqual(expect.arrayContaining(['Name *', 'Nickname', 'Audio *', 'Data *']))
 })

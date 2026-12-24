@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useAuthState, useLogout, usePermissions } from 'react-admin'
 
+import { hasUnsavedWork } from './use-unsaved-work'
+
+export const NO_ACCESS = 'This account has no access to the admin'
+/** The sign-in page, with the reason why the account was signed out. */
+export const NO_ACCESS_URL = '/login?no-access'
+
 export type AdminAccess = 'render' | 'hide' | 'error'
 
 /**
@@ -13,6 +19,8 @@ export type AdminAccess = 'render' | 'hide' | 'error'
  * - Signed in with no role result: error. ra-supabase returns no permissions when
  *   auth.getUser() fails, even with a valid cached session, so this is not "signed out".
  * - Either check still running: hide.
+ * - No role result after an ADMIN was let in: render while there is unsaved work, so that an
+ *   ended session never takes the form away.
  *
  * Set app_metadata.user_role = 'ADMIN' in Supabase Auth for admin users.
  */
@@ -37,14 +45,18 @@ export const useRequireAdmin = (): AdminAccess => {
   const isSignedIn = authenticated === true
   const isNonAdmin = isSignedIn && roleSettled && error == null && permissions != null && !isAdmin
 
+  const [letIn, setLetIn] = useState(false)
+  if (isSignedIn && isAdmin && !letIn) setLetIn(true)
+
   useEffect(() => {
     if (isNonAdmin) {
-      logout()
+      logout({}, NO_ACCESS_URL)
     }
   }, [isNonAdmin, logout])
 
   if (isSignedOut) return 'render'
   if (isSignedIn && isAdmin) return 'render'
+  if (letIn && !isNonAdmin && hasUnsavedWork()) return 'render'
   if (isSignedIn && roleSettled && (error != null || permissions == null)) return 'error'
   return 'hide'
 }

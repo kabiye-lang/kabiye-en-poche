@@ -140,6 +140,8 @@ export function validateActivityData(value: unknown, values?: { activity_type?: 
   }
   return undefined
 }
+// Every type needs some data. React-admin reads this to put the star on the label.
+validateActivityData.isRequired = true
 
 /** Renders a list of string inputs with add/remove */
 function StringArrayField({
@@ -233,7 +235,7 @@ function AudioFields({ data, onChange }: { data: ActivityData; onChange: (d: Act
     <div className="space-y-4">
       <div>
         <AudioUrlField
-          label="Audio URL"
+          label="Audio URL *"
           value={(data.audioUrl ?? data.audio_url ?? '') as string}
           onChange={(v) => upd('audioUrl', v)}
         />
@@ -532,7 +534,7 @@ function TrueFalseFields({ data, onChange }: { data: ActivityData; onChange: (d:
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-sm font-medium">Correct answer (true/false)</label>
+        <label className="text-sm font-medium">Correct answer (true/false) *</label>
         <select
           value={String(data.answer ?? '')}
           onChange={(e) => upd('answer', e.target.value === 'true')}
@@ -744,7 +746,7 @@ function ReadChooseFields({ data, onChange }: { data: ActivityData; onChange: (d
 }
 
 export function ActivityDataFormInput(props: InputProps) {
-  const { field, fieldState, formState } = useInput(props)
+  const { field, fieldState, formState, isRequired } = useInput(props)
   const { watch, trigger } = useFormContext()
   const activityType = watch('activity_type') as ActivityType | undefined
 
@@ -824,7 +826,12 @@ export function ActivityDataFormInput(props: InputProps) {
 
   return (
     <div className="space-y-2">
-      {props.label && <label className="text-sm leading-none font-medium">{props.label}</label>}
+      {props.label && (
+        <label className="text-sm leading-none font-medium">
+          {props.label}
+          {isRequired && ' *'}
+        </label>
+      )}
       <div className="border-input bg-muted/30 rounded-md border p-4">{content}</div>
       {props.helperText && <p className="text-muted-foreground text-sm">{props.helperText}</p>}
       <FormError fieldState={fieldState} />

@@ -1,7 +1,6 @@
 import {
   Button,
   DeleteButton,
-  Edit,
   NumberInput,
   ReferenceInput,
   required,
@@ -17,6 +16,7 @@ import {
 
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
 import { ActivityDataFormInput, validateActivityData } from '@/components/inputs/activity-data-form'
+import { Edit } from '@/components/pages'
 import { discardAfterDelete } from '@/hooks/use-unsaved-work'
 
 const LessonActivityEditActions = () => {

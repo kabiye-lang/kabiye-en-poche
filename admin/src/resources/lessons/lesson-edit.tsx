@@ -1,7 +1,6 @@
 import {
   CreateButton,
   Datagrid,
-  Edit,
   EditButton,
   FormTab,
   NumberField,
@@ -18,6 +17,7 @@ import {
 
 import { EditToolbar } from '@/components/edit-toolbar'
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
+import { Edit, LoadedList } from '@/components/pages'
 import { requiredText } from '@/lib/required-text'
 
 const difficultyChoices = [
@@ -66,12 +66,15 @@ export const LessonEdit = () => (
           target="lesson_id"
           label={false}
           sort={{ field: 'position', order: 'ASC' }}
+          queryOptions={{ retry: false }}
         >
-          <Datagrid rowClick="edit" bulkActionButtons={false}>
-            <TextField source="title_en" label="Title (EN)" />
-            <NumberField source="position" />
-            <EditButton />
-          </Datagrid>
+          <LoadedList>
+            <Datagrid rowClick="edit" bulkActionButtons={false}>
+              <TextField source="title_en" label="Title (EN)" />
+              <NumberField source="position" />
+              <EditButton />
+            </Datagrid>
+          </LoadedList>
         </ReferenceManyField>
         <CreateRelatedContentButton />
       </FormTab>
@@ -82,13 +85,16 @@ export const LessonEdit = () => (
           target="lesson_id"
           label={false}
           sort={{ field: 'position', order: 'ASC' }}
+          queryOptions={{ retry: false }}
         >
-          <Datagrid rowClick="edit" bulkActionButtons={false}>
-            <TextField source="activity_type" label="Type" />
-            <TextField source="question_en" label="Question (EN)" />
-            <NumberField source="position" />
-            <EditButton />
-          </Datagrid>
+          <LoadedList>
+            <Datagrid rowClick="edit" bulkActionButtons={false}>
+              <TextField source="activity_type" label="Type" />
+              <TextField source="question_en" label="Question (EN)" />
+              <NumberField source="position" />
+              <EditButton />
+            </Datagrid>
+          </LoadedList>
         </ReferenceManyField>
         <CreateRelatedActivityButton />
       </FormTab>

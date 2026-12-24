@@ -1,18 +1,29 @@
-import { Form, required, useLogin, useNotify } from 'ra-core'
+import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+
+import { Form, required, useLogin } from 'ra-core'
 
 import { RaInput } from '@/components/ra-input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { NO_ACCESS, NO_ACCESS_URL } from '@/hooks/use-require-admin'
+import { errorMessage } from '@/lib/error-message'
 import { cn } from '@/lib/utils'
 
 export function LoginPage({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
   const login = useLogin()
-  const notify = useNotify()
+  const { pathname, search } = useLocation()
+  const [failure, setFailure] = useState(pathname + search === NO_ACCESS_URL ? NO_ACCESS : null)
+  const [pending, setPending] = useState(false)
 
   const handleSubmit = (values: Record<string, unknown>) => {
-    login(values as { email: string; password: string }).catch((error: Error) => {
-      const message = error?.message || 'Invalid email or password'
-      notify(message, { type: 'error' })
+    if (pending) return
+    setFailure(null)
+    setPending(true)
+    // After a success the page leaves, so the button stays off.
+    login(values).catch((error: unknown) => {
+      setFailure(errorMessage(error))
+      setPending(false)
     })
   }
 
@@ -29,7 +40,14 @@ export function LoginPage({ className, ...props }: React.ComponentPropsWithoutRe
               <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
                 <RaInput label="Email" source="email" type="email" validate={required()} />
                 <RaInput label="Password" source="password" type="password" validate={required()} />
-                <Button type="submit">Sign in</Button>
+                {failure && (
+                  <p role="alert" className="text-destructive text-sm whitespace-pre-line">
+                    {failure}
+                  </p>
+                )}
+                <Button type="submit" disabled={pending}>
+                  {pending ? 'Signing in…' : 'Sign in'}
+                </Button>
               </Form>
             </CardContent>
           </Card>

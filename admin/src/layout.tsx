@@ -4,6 +4,7 @@ import { Error } from 'react-admin'
 import { ErrorBoundary } from 'react-error-boundary'
 
 import Header from '@/components/header'
+import { SessionEnded } from '@/components/session-ended'
 import { useRequireAdmin } from '@/hooks/use-require-admin'
 
 const Layout = (props: CoreLayoutProps) => {
@@ -12,7 +13,12 @@ const Layout = (props: CoreLayoutProps) => {
   const access = useRequireAdmin()
 
   if (access === 'error') {
-    return <p className="p-8 text-center">Could not check your access. Reload the page.</p>
+    return (
+      <>
+        <SessionEnded />
+        <p className="p-8 text-center">Could not check your access. Reload the page.</p>
+      </>
+    )
   }
   if (access === 'hide') {
     return null
@@ -22,6 +28,7 @@ const Layout = (props: CoreLayoutProps) => {
     <>
       <Header />
       <div className="container mx-auto pt-16 pb-8">
+        <SessionEnded />
         <main id="main-content">
           <ErrorBoundary FallbackComponent={Error}>{children}</ErrorBoundary>
         </main>

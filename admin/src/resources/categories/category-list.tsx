@@ -1,13 +1,6 @@
-import {
-  CreateButton,
-  Datagrid,
-  EditButton,
-  ExportButton,
-  List,
-  ReferenceField,
-  TextField,
-  TopToolbar,
-} from 'react-admin'
+import { CreateButton, Datagrid, EditButton, ExportButton, ReferenceField, TextField, TopToolbar } from 'react-admin'
+
+import { List } from '@/components/pages'
 
 const CategoryListActions = () => (
   <TopToolbar>

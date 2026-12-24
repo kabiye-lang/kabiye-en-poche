@@ -1,9 +1,9 @@
-import { BooleanInput, Edit, NumberInput, SimpleForm, TextInput } from 'react-admin'
+import { BooleanInput, NumberInput, SimpleForm, TextInput } from 'react-admin'
 
 import { EditToolbar } from '@/components/edit-toolbar'
 import { FormUnsavedWork } from '@/components/form-unsaved-work'
-
 import { MarkdownInput } from '@/components/inputs/markdown-input'
+import { Edit } from '@/components/pages'
 import { requiredText } from '@/lib/required-text'
 
 export const CmsPageEdit = () => (
