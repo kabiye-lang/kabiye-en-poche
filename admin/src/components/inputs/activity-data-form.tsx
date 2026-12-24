@@ -8,6 +8,7 @@ import { useInput } from 'ra-core'
 import { AudioUrlField } from '@/components/audio-url-field'
 import { FormError } from '@/components/form-error'
 import { Input } from '@/components/ui/input'
+import { answersByLanguage, multipleChoiceError } from '@/lib/multiple-choice'
 
 type ActivityType =
   | 'audio'
@@ -108,14 +109,7 @@ export function validateActivityData(value: unknown, values?: { activity_type?: 
         return 'Sentence (EN or FR) is required. Use ___ for the blank.'
       break
     case 'multiple_choice':
-      // At least one set of options and matching correct_answer
-      const opts = data.options as Record<string, string[]>
-      const correct = data.correct_answer as Record<string, string>
-      if (!opts || typeof opts !== 'object') return 'Options are required (kbp, en, or fr)'
-      const hasOpts = (opts.kbp?.length ?? 0) > 0 || (opts.en?.length ?? 0) > 0 || (opts.fr?.length ?? 0) > 0
-      if (!hasOpts) return 'At least one set of options is required'
-      if (!correct || typeof correct !== 'object') return 'Correct answer is required'
-      break
+      return multipleChoiceError(data)
     case 'spell':
       if (!data.answer) return 'The Kabiyè spelling is required'
       if (!readLocalised(data, 'gloss', 'en') && !readLocalised(data, 'gloss', 'fr'))
@@ -450,8 +444,11 @@ function FillBlankFields({ data, onChange }: { data: ActivityData; onChange: (d:
 }
 
 function MultipleChoiceFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
-  const opts = (data.options ?? {}) as Record<string, string[]>
-  const correct = (data.correct_answer ?? {}) as Record<string, string>
+  // Another activity type stores a flat list: spreading it would leave numeric keys next to the languages.
+  const opts = (
+    data.options && typeof data.options === 'object' && !Array.isArray(data.options) ? data.options : {}
+  ) as Record<string, string[]>
+  const correct = answersByLanguage(data)
 
   const updOpts = (lang: string, v: string[]) => onChange({ ...data, options: { ...opts, [lang]: v } })
   const updCorrect = (lang: string, v: string) => onChange({ ...data, correct_answer: { ...correct, [lang]: v } })
