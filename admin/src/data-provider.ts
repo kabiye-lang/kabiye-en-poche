@@ -2,10 +2,9 @@ import type { Reviewed } from '@/lib/audio-review'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DataProvider, DeleteResult, Identifier, RaRecord, UpdateParams, UpdateResult } from 'react-admin'
 
-import { HttpError } from 'react-admin'
-
 import { supabaseDataProvider } from 'ra-supabase'
 
+import { setSessionEnded } from '@/hooks/use-session-ended'
 import {
   checkApproval,
   duplicateMessage,
@@ -18,7 +17,9 @@ import {
 } from '@/lib/audio-review'
 import { audioSearchFilter } from '@/lib/audio-search'
 import { deleteTake, publishAudio, PublishError, unpublishAudio } from '@/lib/audio-upload'
+import { assertOnline, errorCode, errorMessage, PlainError, plainError } from '@/lib/error-message'
 import { readFailure } from '@/lib/read-failure'
+import { requireSession } from '@/lib/session'
 
 import { supabase } from './supabase'
 
@@ -28,7 +29,7 @@ const baseDataProvider = supabaseDataProvider({
   supabaseClient: supabase,
 })
 
-export const dataProvider: DataProvider = {
+const auditedDataProvider: DataProvider = {
   ...baseDataProvider,
   getList: async (resource, params) => {
     if (resource !== 'audios') return baseDataProvider.getList(resource, params)
@@ -49,10 +50,10 @@ export const dataProvider: DataProvider = {
   update: async (resource, params) => {
     if (resource !== 'audios') return updateContent(resource, params)
     const [stored] = await storedAudios([params.id])
-    if (!stored) throw new Error('Audio not found')
+    if (!stored) throw new PlainError('Audio not found')
     // Every write, approving or not, requires the row to still be as the editor opened it.
     const reviewed = reviewedSnapshot(params.previousData, GUARDED_COLUMNS)
-    if (!matchesReviewed(stored, reviewed)) throw new Error(CHANGED_SINCE_OPENED)
+    if (!matchesReviewed(stored, reviewed)) throw new PlainError(CHANGED_SINCE_OPENED)
     // Only what the editor changed: resending what they merely saw could undo someone else's edit.
     const [data] = await auditedAudioWrites([stored], changedFields(params.data, params.previousData))
     if (!Object.keys(data).length) {
@@ -71,7 +72,7 @@ export const dataProvider: DataProvider = {
     const reviewed = rows.map((row) => reviewedSnapshot(seen[String(row.id)], GUARDED_COLUMNS))
     const changed = rows.filter((row, i) => !matchesReviewed(row, reviewed[i]))
     if (changed.length) {
-      throw new Error(`Not saved: ${names(changed)}. ${CHANGED_SINCE_OPENED} Nothing was saved.`)
+      throw new PlainError(`Not saved: ${names(changed)}. ${CHANGED_SINCE_OPENED} Nothing was saved.`)
     }
     // Every row is checked before the first write, so a refused bulk approval writes nothing.
     const writes = await auditedAudioWrites(rows, params.data)
@@ -84,7 +85,10 @@ export const dataProvider: DataProvider = {
         const done = err instanceof PublishError ? i + 1 : i
         rethrowReadable(
           err,
-          `Stopped at ${names([row])}: ${messageOf(err)} Saved: ${names(rows.slice(0, done))}. Not saved: ${names(rows.slice(done))}.`
+          followedBy(
+            `Stopped at ${names([row])}: ${messageOf(err)}`,
+            `Saved: ${names(rows.slice(0, done))}. Not saved: ${names(rows.slice(done))}.`
+          )
         )
       }
     }
@@ -96,7 +100,7 @@ export const dataProvider: DataProvider = {
     }
     if (resource !== 'audios') return baseDataProvider.delete(resource, params)
     const [stored] = await storedAudios([params.id])
-    if (!stored) throw new Error('Audio not found')
+    if (!stored) throw new PlainError('Audio not found')
     await deleteAudio(stored)
     return { data: stored } as DeleteResult
   },
@@ -111,13 +115,50 @@ export const dataProvider: DataProvider = {
         const done = err instanceof TakeNotDeletedError ? i + 1 : i
         rethrowReadable(
           err,
-          `Stopped at ${names([row])}: ${messageOf(err)} Deleted: ${names(rows.slice(0, done))}. Not deleted: ${names(rows.slice(done))}.`
+          followedBy(
+            `Stopped at ${names([row])}: ${messageOf(err)}`,
+            `Deleted: ${names(rows.slice(0, done))}. Not deleted: ${names(rows.slice(done))}.`
+          )
         )
       }
     }
     return { data: rows.map((row) => row.id) }
   },
 }
+
+const WRITES = ['create', 'update', 'updateMany', 'delete', 'deleteMany']
+
+/** Every method, with a message for the editor on each failure. A write needs a network and a session to start. */
+const withPlainErrors = (provider: DataProvider): DataProvider => ({
+  ...provider,
+  ...Object.fromEntries(
+    Object.entries(provider)
+      .filter(([, method]) => typeof method === 'function')
+      .map(([name, method]) => [
+        name,
+        async (...args: unknown[]) => {
+          const write = WRITES.includes(name)
+          try {
+            if (write) {
+              assertOnline()
+              await requireSession()
+            }
+            return await method(...args)
+          } catch (err) {
+            // React-admin looks for this name: a request that it stopped itself is no failure.
+            if ((err as Error | undefined)?.name === 'AbortError') throw err
+            const failure = plainError(err, write)
+            // React-admin takes a write for a success when it signs the user out for it. With this,
+            // the failure is shown, and `SessionEnded` does the sign-out.
+            if (write && failure.status === 401) setSessionEnded(true)
+            throw failure
+          }
+        },
+      ])
+  ),
+})
+
+export const dataProvider = withPlainErrors(auditedDataProvider)
 
 export const CHANGED_SINCE_OPENED = 'This recording changed since you opened it. Reload and review it again.'
 
@@ -165,7 +206,7 @@ async function updateContent(resource: string, params: UpdateParams): Promise<Up
   // The id is never sent, so a save that edits it would drop the new id and still report success.
   const newId = params.data.id
   if (newId !== undefined && String(newId) !== String(id)) {
-    throw new Error('The ID cannot be changed. Nothing was saved.')
+    throw new PlainError('The ID cannot be changed. Nothing was saved.')
   }
   if (!previousData) return baseDataProvider.update(resource, params)
   const data = Object.fromEntries(
@@ -177,14 +218,14 @@ async function updateContent(resource: string, params: UpdateParams): Promise<Up
   if (!changed.length) return baseDataProvider.update(resource, { ...params, data })
   const [stored] = await storedRows(resource, [id])
   if (!stored) {
-    throw new Error('This page was deleted by someone else. Nothing was saved. Copy your text before you leave.')
+    throw new PlainError('This page was deleted by someone else. Nothing was saved. Copy your text before you leave.')
   }
   const conflicts = changed.filter(
     (field) => !sameContent(stored[field], previousData[field]) && !sameContent(stored[field], data[field])
   )
   if (conflicts.length) {
     const fields = conflicts.map((field) => field.replace(/_/g, ' ')).join(', ')
-    throw new Error(
+    throw new PlainError(
       `Not saved: someone else changed ${fields} while this page was open. Copy your text, reload the page, then make your change again.`
     )
   }
@@ -214,11 +255,13 @@ async function explainLessonInUse(err: unknown, lessonId: Identifier): Promise<n
 }
 
 const names = (rows: RaRecord[]) => rows.map((r) => `"${r.name ?? r.id}"`).join(', ') || 'none'
-const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+const messageOf = (err: unknown) => errorMessage(err, true)
+/** Adds a sentence, on a new line when the message ends with the words of the server. */
+const followedBy = (message: string, more: string) => `${message}${message.includes('\n') ? '\n' : ' '}${more}`
 
 function refuseMissing(ids: Identifier[], rows: RaRecord[], outcome: string) {
   const missing = ids.filter((id) => !rows.some((row) => String(row.id) === String(id)))
-  if (missing.length) throw new Error(`Audio not found: ${missing.join(', ')}. ${outcome}`)
+  if (missing.length) throw new PlainError(`Audio not found: ${missing.join(', ')}. ${outcome}`)
 }
 
 /**
@@ -233,7 +276,7 @@ async function publishIfPlayable(id: Identifier) {
     if (row && isPlayable(row)) await publishAudio(row.storage_path)
   } catch (err) {
     console.error('Failed to publish the audio:', err)
-    if (row && (await noLongerPlayable(row))) throw new Error(CHANGED_SINCE_OPENED)
+    if (row && (await noLongerPlayable(row))) throw new PlainError(CHANGED_SINCE_OPENED)
     throw new PublishError()
   }
 }
@@ -254,7 +297,7 @@ async function republishAndRethrow(id: Identifier, err: unknown): Promise<never>
   try {
     await publishIfPlayable(id)
   } catch (publishErr) {
-    if (publishErr instanceof PublishError) rethrowReadable(err, `${messageOf(err)} ${publishErr.message}`)
+    if (publishErr instanceof PublishError) rethrowReadable(err, followedBy(messageOf(err), publishErr.message))
   }
   throw err
 }
@@ -279,7 +322,7 @@ async function isDeleted(id: Identifier): Promise<boolean> {
 }
 
 /** The row is deleted, its private file is not. */
-class TakeNotDeletedError extends Error {}
+class TakeNotDeletedError extends PlainError {}
 
 /**
  * Delete one recording: the public copy, then the row, then the private file. The private
@@ -323,8 +366,8 @@ async function updateReviewed(id: Identifier, data: Record<string, unknown>, rev
     query = value === null ? query.is(column, null) : query.eq(column, value)
   }
   const { data: rows, error, status } = await query.select()
-  if (error) throw new HttpError(readableWriteError(error), status, error)
-  if (!rows?.length) throw new Error(CHANGED_SINCE_OPENED)
+  if (error) rethrowReadable(readFailure(error, status))
+  if (!rows?.length) throw new PlainError(CHANGED_SINCE_OPENED)
   return rows[0] as RaRecord
 }
 
@@ -368,13 +411,13 @@ async function auditedAudioWrites(rows: Record<string, unknown>[], rawPatch: Rec
   const approved = merged.filter((row) => row.status === 'approved')
   for (const [i, row] of approved.entries()) {
     const twin = approved.slice(0, i).find((other) => sameLookup(other, row))
-    if (twin) throw new Error(duplicateMessage(twin.name, row))
+    if (twin) throw new PlainError(duplicateMessage(twin.name, row))
   }
   const blockers = await Promise.all(approved.map((row) => checkApproval(row)))
   const blocked = blockers.findIndex(Boolean)
   if (blocked >= 0) {
     const name = approved[blocked].name
-    throw new Error(name ? `${String(name)}: ${blockers[blocked]}` : String(blockers[blocked]))
+    throw new PlainError(name ? `${String(name)}: ${blockers[blocked]}` : String(blockers[blocked]))
   }
   // Send the derived columns only when the patch is about them or normalisation changes
   // them: re-sending values read earlier could undo another admin's edit.
@@ -389,12 +432,6 @@ async function auditedAudioWrites(rows: Record<string, unknown>[], rawPatch: Rec
   })
 }
 
-/** The Postgres code of a failed write. ra-supabase puts the error in `body`; a Supabase client error carries `code` itself. */
-function errorCode(err: unknown): string | undefined {
-  const error = err as { code?: string; body?: { code?: string } } | undefined
-  return error?.body?.code ?? error?.code
-}
-
 /**
  * The admin message for a failed write. The database refuses an invalid approved row
  * on its own (23505 unique, 23514 check), so a write that slipped past the checks above
@@ -404,11 +441,11 @@ function readableWriteError(err: unknown): string {
   const code = errorCode(err)
   if (code === '23505') return 'Another approved recording already covers this word/form.'
   if (code === '23514') return 'Approved recordings need kind, text and, for a word, a lexeme.'
-  return (err as { message?: string } | undefined)?.message || 'Update failed.'
+  return messageOf(err)
 }
 
-/** Rethrow with the admin message, keeping the HTTP status so a 401/403 still reaches the auth provider. */
+/** Rethrow with the admin message, keeping the HTTP status so a 401 still reaches the auth provider. */
 function rethrowReadable(err: unknown, message = readableWriteError(err)): never {
   const { status, body } = (err ?? {}) as { status?: number; body?: unknown }
-  throw typeof status === 'number' ? new HttpError(message, status, body) : new Error(message)
+  throw new PlainError(message, status, body)
 }

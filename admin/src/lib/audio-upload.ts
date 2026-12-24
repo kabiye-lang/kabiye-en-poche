@@ -1,4 +1,13 @@
+import { HttpError } from 'ra-core'
+
+import { assertOnline, PlainError } from '@/lib/error-message'
+import { readFailure } from '@/lib/read-failure'
+import { requireSession } from '@/lib/session'
 import { supabase } from '@/supabase'
+
+/** A failed Storage call. Storage gives the true status of a refusal in `statusCode`, and none without an answer. */
+const storageFailure = (error: { message: string; status?: number; statusCode?: string }) =>
+  readFailure(error, Number(error.statusCode) || error.status || 0)
 
 /** The limit of the upload-audio function. */
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -7,7 +16,7 @@ export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
 export function assertAudioSize(blob: Blob): void {
   if (blob.size <= MAX_AUDIO_BYTES) return
   const size = (blob.size / (1024 * 1024)).toFixed(1)
-  throw new Error(`The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved.`)
+  throw new PlainError(`The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved.`)
 }
 
 /**
@@ -24,7 +33,7 @@ async function readAudioFormat(blob: Blob): Promise<{ extension: string; type: s
   // An MPEG frame of Layer III: the layer keeps out raw AAC (FF F1) and UTF-16 text (FF FE).
   const isMp3Frame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && (bytes[1] & 0x06) === 0x02
   if (text.startsWith('ID3') || isMp3Frame) return { extension: 'mp3', type: 'audio/mpeg' }
-  throw new Error('This file type is not supported. Use an M4A, MP3, WAV, WebM or OGG file.')
+  throw new PlainError('This file type is not supported. Use an M4A, MP3, WAV, WebM or OGG file.')
 }
 
 export interface UploadAudioResult {
@@ -38,12 +47,8 @@ export async function uploadAudio(
   file: Blob,
   metadata: { name: string; description?: string; tags: string[] }
 ): Promise<UploadAudioResult> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session?.access_token) {
-    throw new Error('Not authenticated')
-  }
+  assertOnline()
+  const session = await requireSession()
 
   const { extension, type } = await readAudioFormat(file)
   const formData = new FormData()
@@ -63,7 +68,7 @@ export async function uploadAudio(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error || err.details || 'Upload failed')
+    throw new HttpError(err.error || err.details || 'Upload failed', res.status, err)
   }
 
   return res.json()
@@ -78,12 +83,12 @@ export function getAudioPublicUrl(storagePath: string): string {
 /** An address of 1 hour for a recording in the private bucket, for ADMIN only. */
 export async function signedTakeUrl(storagePath: string): Promise<string> {
   const { data, error } = await supabase.storage.from('audio-takes').createSignedUrl(storagePath, 3600)
-  if (error) throw new Error(error.message)
+  if (error) throw storageFailure(error)
   return data.signedUrl
 }
 
 /** The row is saved as approved, but its file did not reach the public bucket. */
-export class PublishError extends Error {
+export class PublishError extends PlainError {
   constructor() {
     super(
       'Approved, but the file is not published yet, so the app cannot play it. Open the recording and save it again.'
@@ -108,7 +113,7 @@ async function copyAudio(storagePath: string, from: AudioBucket, to: AudioBucket
 export async function publishAudio(storagePath: string): Promise<void> {
   const error = await copyAudio(storagePath, 'audio-takes', 'audios')
   if (error?.statusCode === '404' && !(await copyAudio(storagePath, 'audios', 'audio-takes'))) return
-  if (error) throw new Error(error.message)
+  if (error) throw storageFailure(error)
 }
 
 /**
@@ -118,15 +123,15 @@ export async function publishAudio(storagePath: string): Promise<void> {
 export async function unpublishAudio(storagePath: string): Promise<void> {
   const copyError = await copyAudio(storagePath, 'audios', 'audio-takes')
   // 404: there is no public file, so there is nothing to keep.
-  if (copyError && copyError.statusCode !== '404') throw new Error(copyError.message)
+  if (copyError && copyError.statusCode !== '404') throw storageFailure(copyError)
   const { error } = await supabase.storage.from('audios').remove([storagePath])
-  if (error) throw new Error(error.message)
+  if (error) throw storageFailure(error)
 }
 
 /** Delete the recording itself. Remove its public copy first. */
 export async function deleteTake(storagePath: string): Promise<void> {
   const { error } = await supabase.storage.from('audio-takes').remove([storagePath])
-  if (error) throw new Error(error.message)
+  if (error) throw storageFailure(error)
 }
 
 const AUDIO_EXTENSIONS = ['webm', 'wav', 'mp3', 'm4a', 'ogg', 'oga'] as const
@@ -158,12 +163,13 @@ export function recordingFileName(name: string, blob: Blob): string {
 
 /** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */
 export async function uploadAudioToStorage(blob: Blob): Promise<{ storagePath: string; mimeType: string }> {
+  assertOnline()
   const { extension, type } = await readAudioFormat(blob)
   const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
   // For a Blob, storage-js sends the type of the Blob and ignores contentType.
   const { error } = await supabase.storage.from('audio-takes').upload(storagePath, new Blob([blob], { type }), {
     upsert: false,
   })
-  if (error) throw new Error(error.message)
+  if (error) throw storageFailure(error)
   return { storagePath, mimeType: type }
 }

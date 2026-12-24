@@ -92,7 +92,8 @@ vi.mock('@/supabase', () => {
       remove: (paths: string[]) => storageCall(`remove ${bucket}/${paths.join()}`),
     }),
   }
-  return { supabase: { from: query, storage } }
+  const auth = { getSession: async () => ({ data: { session: { access_token: 'token' } }, error: null }) }
+  return { supabase: { from: query, storage, auth } }
 })
 
 const baseUpdate = vi.hoisted(() =>
@@ -122,6 +123,10 @@ vi.mock('ra-supabase', () => ({
 
 const { CHANGED_SINCE_OPENED, dataProvider } = await import('./data-provider')
 const { PublishError } = await import('@/lib/audio-upload')
+
+const SESSION_ENDED = 'Your session has ended. Sign in again.'
+const NOT_ALLOWED = 'You are not allowed to do this.'
+const NO_ANSWER = 'Could not reach the server. Check your connection, then check whether the change was saved.'
 
 const entry = (headword: string, homograph: number | null) => ({
   headword,
@@ -337,7 +342,7 @@ describe('round 3 review fixes', () => {
 
   it('keeps the HTTP status of a refused write, so a 401 reaches the auth provider', async () => {
     db.failOn = { id: 'word', error: { message: 'JWT expired' }, status: 401 }
-    await expect(update('word', { name: 'x' })).rejects.toMatchObject({ status: 401, message: 'JWT expired' })
+    await expect(update('word', { name: 'x' })).rejects.toMatchObject({ status: 401, message: SESSION_ENDED })
     await expect(updateMany(['word'], { name: 'x' })).rejects.toMatchObject({ status: 401 })
   })
 
@@ -548,13 +553,13 @@ describe('the public bucket holds the file of an approved recording only', () =>
 
   it('writes nothing when the public copy cannot be removed', async () => {
     db.failCalls = { [removePublic('approved')]: refusal }
-    await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
+    await expect(update('approved', { status: 'rejected' })).rejects.toThrow(NOT_ALLOWED)
     expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
   })
 
   it('keeps a recording whose only file is public in the private bucket before it removes the public copy', async () => {
     db.failCalls = { [keepPrivate('approved')]: refusal }
-    await expect(update('approved', { status: 'rejected' })).rejects.toThrow('refused')
+    await expect(update('approved', { status: 'rejected' })).rejects.toThrow(NOT_ALLOWED)
     expect(db.calls).toEqual([keepPrivate('approved'), publish('approved')])
 
     db.calls = []
@@ -575,16 +580,16 @@ describe('the public bucket holds the file of an approved recording only', () =>
   it('puts the public copy back when the write fails, and gives the error of the write', async () => {
     db.failOn = { id: 'approved', error: { message: 'JWT expired' }, status: 401 }
     const reject = () => update('approved', { status: 'rejected' })
-    await expect(reject()).rejects.toMatchObject({ status: 401, message: 'JWT expired' })
+    await expect(reject()).rejects.toMatchObject({ status: 401, message: SESSION_ENDED })
     expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
 
     db.failCalls = { [publish('approved')]: refusal }
-    await expect(reject()).rejects.toMatchObject({ status: 401, message: `JWT expired ${NOT_PUBLISHED}` })
+    await expect(reject()).rejects.toMatchObject({ status: 401, message: `${SESSION_ENDED} ${NOT_PUBLISHED}` })
   })
 
   it('publishes an approval that was saved although its answer was lost, and gives the error of the write', async () => {
     db.failOn = { id: 'word', error: { message: 'Failed to fetch' }, status: 0, saved: true }
-    await expect(update('word', { status: 'approved' })).rejects.toMatchObject({ message: 'Failed to fetch' })
+    await expect(update('word', { status: 'approved' })).rejects.toMatchObject({ message: NO_ANSWER })
     expect(db.calls).toEqual(['update word', publish('word')])
   })
 
@@ -650,12 +655,12 @@ describe('the public bucket holds the file of an approved recording only', () =>
     db.failRead = null
 
     db.failCalls = { [removePublic('approved')]: refusal }
-    await expect(del('approved')).rejects.toThrow('refused')
+    await expect(del('approved')).rejects.toThrow(NOT_ALLOWED)
     expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
 
     db.calls = []
     db.failCalls = { 'delete approved': refusal }
-    await expect(del('approved')).rejects.toThrow('refused')
+    await expect(del('approved')).rejects.toThrow('Something went wrong\nrefused')
     expect(db.calls).toEqual([...unpublish('approved'), 'delete approved', publish('approved')])
     expect(stored()).toContain('approved')
   })
@@ -663,7 +668,7 @@ describe('the public bucket holds the file of an approved recording only', () =>
   it('leaves the second recording of a bulk delete complete when its row fails, and names it', async () => {
     db.failCalls = { 'delete said': refusal }
     await expect(removeMany(['approved', 'said'])).rejects.toThrow(
-      'Stopped at "audio said": refused Deleted: "audio approved". Not deleted: "audio said".'
+      'Stopped at "audio said": Something went wrong\nrefused\nDeleted: "audio approved". Not deleted: "audio said".'
     )
     expect(db.calls).toEqual([
       ...[...unpublish('approved'), 'delete approved', deleteTake('approved')],
@@ -696,7 +701,7 @@ describe('the public bucket holds the file of an approved recording only', () =>
     ['a delete', () => remove('approved')],
   ])('publishes again when the answer to the removal of the public copy is lost in %s', async (_label, run) => {
     db.failCalls = { [removePublic('approved')]: { message: 'Failed to fetch' } }
-    await expect(run()).rejects.toThrow('Failed to fetch')
+    await expect(run()).rejects.toThrow(NO_ANSWER)
     expect(db.calls).toEqual([...unpublish('approved'), publish('approved')])
     expect(seen('approved')).toMatchObject({ status: 'approved' })
   })
@@ -783,8 +788,8 @@ describe('a content edit never replaces a change made since the page was opened'
 })
 
 describe('the delete of a lesson that the database refuses', () => {
-  const refusal = (code: string) =>
-    new HttpError('update or delete on table "lessons" violates foreign key constraint', 409, { code })
+  const refusal = (code: string, status = 409) =>
+    new HttpError('update or delete on table "lessons" violates foreign key constraint', status, { code })
   const deleteLesson = () => dataProvider.delete('lessons', { id: 'l1' })
 
   beforeEach(() => {
@@ -823,9 +828,9 @@ describe('the delete of a lesson that the database refuses', () => {
     })
   })
 
-  it('passes an error with another code through unchanged', async () => {
-    db.deleteError = refusal('42501')
-    await expect(deleteLesson()).rejects.toBe(db.deleteError)
+  it('says that a delete is not allowed, and keeps the status and the code', async () => {
+    db.deleteError = refusal('42501', 403)
+    await expect(deleteLesson()).rejects.toMatchObject({ message: NOT_ALLOWED, status: 403, body: { code: '42501' } })
   })
 })
 
