@@ -1,7 +1,7 @@
 // Default supabase JWT verification
 // Use this template to validate tokens issued by Supabase default auth
-import * as jose from 'jsr:@panva/jose@6'
-import { corsHeaders } from 'jsr:@supabase/supabase-js@2/cors'
+import * as jose from 'jsr:@panva/jose@6.2.12'
+import { corsHeaders } from 'jsr:@supabase/supabase-js@2.121.0/cors'
 
 const SUPABASE_JWT_ISSUER = Deno.env.get('SB_JWT_ISSUER') ?? Deno.env.get('SUPABASE_URL') + '/auth/v1'
 

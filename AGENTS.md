@@ -6,6 +6,7 @@ Hard rules (full conventions in `.cursorrules` — read it before touching lesso
 - No summary or changelog files unless asked.
 - Never fabricate Kabiyè: only words present in the provided dictionary/PDF sources; if a word isn't there, use one that is, or drop the example.
 - Architecture map: open `docs/architecture/index.html` (pan, zoom, click a box or step) before exploring the monorepo. Rebuild it with `/lab-architecture-map` after a large feature.
+- Edge functions: pin each `npm:` and `jsr:` import to an exact version. Supabase skips the deploy of a function whose source did not change, so a loose range keeps the versions of its last bundle. Compare `source_sha256` to see whether a deploy changed a function; use `?forceBundle=true` only to rebuild on purpose.
 
 <!-- BEGIN:ai-loop (managed from ~/devs/dotfiles/claude — edit there; remove this block to opt out) -->
 ## Working rules
