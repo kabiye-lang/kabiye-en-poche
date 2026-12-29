@@ -1,4 +1,4 @@
-import { corsHeaders } from 'jsr:@supabase/supabase-js@2/cors'
+import { corsHeaders } from 'jsr:@supabase/supabase-js@2.121.0/cors'
 import { createClient } from 'npm:@supabase/supabase-js@2.97.0'
 
 import { AuthMiddleware } from '../_shared/auth.ts'
