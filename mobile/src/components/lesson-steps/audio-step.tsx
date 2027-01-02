@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, ScrollView } from 'react-native'
 
 import { useLingui } from '@lingui/react/macro'
@@ -30,6 +30,8 @@ const AudioStep = ({
 }: AudioStepProps) => {
   const { t } = useLingui()
   const { playAudio, stopAudio, isPlaying, isLoading, error: audioError } = useAudio()
+  // The lines of a conversation share one player, so a failure belongs to the line tapped last.
+  const [tappedLine, setTappedLine] = useState<number | null>(null)
 
   // Only play recordings we host -- see utils/audio-source.
   const audioUrl = usableAudioUrl(rawAudioUrl)
@@ -108,10 +110,18 @@ const AudioStep = ({
                     <Text variant="body" className="text-foreground">
                       {line.text}
                     </Text>
+                    {audioError && tappedLine === index ? (
+                      <Text variant="caption" className="text-foreground-secondary mt-1">
+                        {t`Audio unavailable`}
+                      </Text>
+                    ) : null}
                   </View>
                   {line.audioUrl && (
                     <Pressable
-                      onPress={() => handleToggleAudio(line.audioUrl)}
+                      onPress={() => {
+                        setTappedLine(index)
+                        void handleToggleAudio(line.audioUrl)
+                      }}
                       className={`ml-3 rounded-full p-2 ${isPlaying ? 'bg-accent-fill' : 'bg-foreground'}`}
                     >
                       {/* A speaker either way: a struck-through one read as "muted". */}
