@@ -78,7 +78,7 @@ export async function uploadAudio(
   const formData = new FormData()
   // The function takes the extension from this name, and the type from the blob.
   formData.append('audio', blob, `audio.${extension}`)
-  formData.append('name', (converted ? wavTitle(metadata.name) : metadata.name) || 'Untitled')
+  formData.append('name', (converted ? storedTitle(metadata.name, extension) : metadata.name) || 'Untitled')
   if (metadata.description) formData.append('description', metadata.description)
   formData.append('tags', metadata.tags.join(', '))
 
@@ -185,25 +185,20 @@ export function recordingFileName(name: string, blob: Blob): string {
   return `${base || `audio-${Date.now()}`}.${getExtension(blob)}`
 }
 
-/** The title of a recording that was converted to WAV. A title without an extension stays as it is. */
-export function wavTitle(title: string): string {
-  return title.replace(AUDIO_EXTENSION_SUFFIX, '.wav')
+/** Give a title the extension of the stored file. A title without an extension stays as it is. */
+export function storedTitle(title: string, extension: string): string {
+  return title.replace(AUDIO_EXTENSION_SUFFIX, `.${extension}`)
 }
 
-/**
- * Upload audio blob to the private bucket only (for replace/edit flow). `converted` is true
- * when the stored file is a WAV made from it.
- */
-export async function uploadAudioToStorage(
-  file: Blob
-): Promise<{ storagePath: string; mimeType: string; converted: boolean }> {
+/** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */
+export async function uploadAudioToStorage(file: Blob): Promise<{ storagePath: string; mimeType: string }> {
   assertOnline()
-  const { blob, extension, type, converted } = await playableAudio(file)
+  const { blob, extension, type } = await playableAudio(file)
   const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
   // For a Blob, storage-js sends the type of the Blob and ignores contentType.
   const { error } = await supabase.storage.from('audio-takes').upload(storagePath, blob, {
     upsert: false,
   })
   if (error) throw storageFailure(error)
-  return { storagePath, mimeType: type, converted }
+  return { storagePath, mimeType: type }
 }

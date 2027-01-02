@@ -43,6 +43,8 @@ vi.mock('@/lib/audio-review', async (importActual) => ({
   ...(await importActual<object>()),
   checkApproval,
 }))
+// jsdom decodes no audio.
+vi.mock('@/lib/audio-trim', () => ({ trimSilence: async () => new Blob(['wav'], { type: 'audio/wav' }) }))
 vi.mock('@/lib/audio-upload', async (importActual) => ({
   ...(await importActual<object>()),
   uploadAudio,
@@ -313,9 +315,24 @@ describe('a failed upload on the edit page', () => {
   })
 })
 
+describe('a recording that the trim makes a WAV', () => {
+  it('gets a title that says WAV on the edit page', async () => {
+    uploadAudioToStorage.mockResolvedValue({ storagePath: 'new.wav', mimeType: 'audio/wav' })
+    const update = await renderAdmin('/audios/a1')
+    await type(await placeholder('keɖe'), 'keɖe.webm')
+    await click(await button('Record new'))
+    await click(await button('Start recording'))
+    await click(await button('Stop'))
+    await click(await button('Save'))
+    await waitFor(() => update.mock.calls.length > 0, 'the update call')
+    expect(uploadAudioToStorage.mock.calls[0][0].type).toBe('audio/wav')
+    expect(update.mock.calls[0][1].data).toMatchObject({ name: 'keɖe.wav', mime_type: 'audio/wav' })
+  })
+})
+
 describe('a WebM file that the upload converts to WAV', () => {
   it('gets a title that says WAV on the edit page', async () => {
-    uploadAudioToStorage.mockResolvedValue({ storagePath: 'new.wav', mimeType: 'audio/wav', converted: true })
+    uploadAudioToStorage.mockResolvedValue({ storagePath: 'new.wav', mimeType: 'audio/wav' })
     const update = await renderAdmin('/audios/a1')
     await type(await placeholder('keɖe'), 'keɖe.webm')
     await click(await button('Upload new'))
