@@ -91,8 +91,7 @@ async function save(create: ReturnType<typeof vi.fn>) {
   )
 }
 
-const newCreate = () =>
-  vi.fn(async (_: string, { data }: { data: object }) => ({ data: { ...data, id: 'new' } }))
+const newCreate = () => vi.fn(async (_: string, { data }: { data: object }) => ({ data: { ...data, id: 'new' } }))
 
 describe('text that a form requires', () => {
   it('refuses a topic whose name is spaces only', async () => {
@@ -118,7 +117,10 @@ describe('text that a form requires', () => {
         create,
       }
     )
-    await waitFor(() => document.querySelector<HTMLInputElement>('input[name="lesson_id"]')?.value === 'l1', 'the lesson')
+    await waitFor(
+      () => document.querySelector<HTMLInputElement>('input[name="lesson_id"]')?.value === 'l1',
+      'the lesson'
+    )
     await type(await field('input[name="title_en"]'), 'Hello')
     await type(await field('input[name="title_fr"]'), 'Bonjour')
     const [english, french] = document.querySelectorAll<HTMLTextAreaElement>('textarea[data-editor]')

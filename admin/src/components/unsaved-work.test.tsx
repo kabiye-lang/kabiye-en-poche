@@ -238,7 +238,10 @@ describe('leaving a page with unsaved work', () => {
         getMany: async () => ({ data: [lesson] }),
       }
     )
-    await waitFor(() => document.querySelector<HTMLInputElement>('input[name="lesson_id"]')?.value === 'l1', 'the lesson')
+    await waitFor(
+      () => document.querySelector<HTMLInputElement>('input[name="lesson_id"]')?.value === 'l1',
+      'the lesson'
+    )
 
     await goToUnits(router)
 

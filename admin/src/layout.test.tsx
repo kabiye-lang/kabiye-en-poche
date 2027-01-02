@@ -37,10 +37,7 @@ const Dashboard = () => {
 
 // ra-supabase's authProvider, reduced to what the layout and the dashboard call.
 // getPermissions resolves undefined without a user, as ra-supabase does.
-function fakeAuth(
-  user: { app_metadata: Record<string, unknown> } | null,
-  lookup: 'ok' | 'throws' | 'empty' = 'ok'
-) {
+function fakeAuth(user: { app_metadata: Record<string, unknown> } | null, lookup: 'ok' | 'throws' | 'empty' = 'ok') {
   return {
     login: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),

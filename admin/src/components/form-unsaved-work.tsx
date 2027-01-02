@@ -26,7 +26,7 @@ export function FormUnsavedWork() {
   // success: the page leaves, and text typed before that would be lost.
   const { saving } = useSaveContext()
   const [running, setRunning] = useState(false)
-  const form = useSaveLock<HTMLFormElement>(Boolean(saving) || running)
+  const formRef = useSaveLock<HTMLFormElement>(Boolean(saving) || running)
 
   // Runs around the save, before its redirect. When it throws, nothing is off the list.
   const guardSave = useCallback<Middleware<Mutate>>(
@@ -35,7 +35,7 @@ export function FormUnsavedWork() {
       try {
         // Null after the form has left: a save that waited offline runs then, and the other
         // work belongs to the page that is open now.
-        const discardOtherWork = form.current ? otherWork() : null
+        const discardOtherWork = formRef.current ? otherWork() : null
         if (
           discardOtherWork &&
           !window.confirm('You have a recording that is not uploaded. Save this page and lose it?')
@@ -51,16 +51,16 @@ export function FormUnsavedWork() {
         throw err
       }
     },
-    [form, otherWork, release]
+    [formRef, otherWork, release]
   )
   useRegisterMutationMiddleware(guardSave)
 
   // React-admin gives no ref to its form.
   const findForm = useCallback(
     (element: HTMLElement | null) => {
-      form.current = element?.closest('form') ?? null
+      formRef.current = element?.closest('form') ?? null
     },
-    [form]
+    [formRef]
   )
   return <span ref={findForm} hidden />
 }

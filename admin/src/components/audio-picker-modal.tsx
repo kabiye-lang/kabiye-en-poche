@@ -50,6 +50,7 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   useEffect(() => {
     if (!open || tab !== 'search') return
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the search starts here, so its loading state does too
     setLoading(true)
     const timer = setTimeout(async () => {
       let query = supabase

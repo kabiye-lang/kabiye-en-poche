@@ -1,4 +1,4 @@
-import { defineConfig } from "cf/config";
+import { defineConfig } from 'cf/config'
 
 /**
  * Secret-like files were detected but not read or migrated: .env.example, .env.local. Only `secrets.required` entries are migrated.
@@ -11,41 +11,37 @@ import { defineConfig } from "cf/config";
  */
 
 export default defineConfig((ctx) => {
-	// `production` is the default case: Vite builds in production mode unless --mode says otherwise.
-	switch (ctx.mode) {
-		case "staging": {
-			return {
-				worker: {
-					name: "kabiye-en-poche-admin-staging",
-					compatibilityDate: "2025-09-27",
-					compatibilityFlags: [
-						"nodejs_compat",
-					],
-					observability: {
-						enabled: true,
-					},
-					assets: {
-						notFoundHandling: "single-page-application",
-					},
-				},
-			};
-		}
-		default: {
-			return {
-				worker: {
-					name: "kabiye-en-poche-admin",
-					compatibilityDate: "2025-09-27",
-					compatibilityFlags: [
-						"nodejs_compat",
-					],
-					observability: {
-						enabled: true,
-					},
-					assets: {
-						notFoundHandling: "single-page-application",
-					},
-				},
-			};
-		}
-	}
-});
+  // `production` is the default case: Vite builds in production mode unless --mode says otherwise.
+  switch (ctx.mode) {
+    case 'staging': {
+      return {
+        worker: {
+          name: 'kabiye-en-poche-admin-staging',
+          compatibilityDate: '2025-09-27',
+          compatibilityFlags: ['nodejs_compat'],
+          observability: {
+            enabled: true,
+          },
+          assets: {
+            notFoundHandling: 'single-page-application',
+          },
+        },
+      }
+    }
+    default: {
+      return {
+        worker: {
+          name: 'kabiye-en-poche-admin',
+          compatibilityDate: '2025-09-27',
+          compatibilityFlags: ['nodejs_compat'],
+          observability: {
+            enabled: true,
+          },
+          assets: {
+            notFoundHandling: 'single-page-application',
+          },
+        },
+      }
+    }
+  }
+})

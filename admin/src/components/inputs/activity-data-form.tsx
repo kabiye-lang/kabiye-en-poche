@@ -1,6 +1,6 @@
 import type { InputProps } from 'ra-core'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useFormContext } from 'react-hook-form'
 
 import { useInput } from 'ra-core'
@@ -569,8 +569,7 @@ function TrueFalseFields({ data, onChange }: { data: ActivityData; onChange: (d:
 
 function SpellFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
   const upd = (k: string, v: unknown) => onChange({ ...data, [k]: v })
-  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) =>
-    onChange(writeLocalised(data, field, lang, v))
+  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) => onChange(writeLocalised(data, field, lang, v))
 
   return (
     <div className="space-y-4">
@@ -585,21 +584,33 @@ function SpellFields({ data, onChange }: { data: ActivityData; onChange: (d: Act
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label className="text-sm font-medium">Gloss (EN) *</label>
-          <Input value={readLocalised(data, 'gloss', 'en')} onChange={(e) => updLocalised('gloss', 'en', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'gloss', 'en')}
+            onChange={(e) => updLocalised('gloss', 'en', e.target.value)}
+          />
         </div>
         <div>
           <label className="text-sm font-medium">Gloss (FR) *</label>
-          <Input value={readLocalised(data, 'gloss', 'fr')} onChange={(e) => updLocalised('gloss', 'fr', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'gloss', 'fr')}
+            onChange={(e) => updLocalised('gloss', 'fr', e.target.value)}
+          />
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label className="text-sm font-medium">Hint (EN)</label>
-          <Input value={readLocalised(data, 'hint', 'en')} onChange={(e) => updLocalised('hint', 'en', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'hint', 'en')}
+            onChange={(e) => updLocalised('hint', 'en', e.target.value)}
+          />
         </div>
         <div>
           <label className="text-sm font-medium">Hint (FR)</label>
-          <Input value={readLocalised(data, 'hint', 'fr')} onChange={(e) => updLocalised('hint', 'fr', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'hint', 'fr')}
+            onChange={(e) => updLocalised('hint', 'fr', e.target.value)}
+          />
         </div>
       </div>
     </div>
@@ -608,8 +619,7 @@ function SpellFields({ data, onChange }: { data: ActivityData; onChange: (d: Act
 
 function SpotLetterFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
   const upd = (k: string, v: unknown) => onChange({ ...data, [k]: v })
-  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) =>
-    onChange(writeLocalised(data, field, lang, v))
+  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) => onChange(writeLocalised(data, field, lang, v))
   const correct = (data.correct ?? '') as string
   const specials = specialCount(correct)
 
@@ -617,27 +627,29 @@ function SpotLetterFields({ data, onChange }: { data: ActivityData; onChange: (d
     <div className="space-y-4">
       <div>
         <label className="text-sm font-medium">Correct spelling *</label>
-        <Input
-          value={correct}
-          onChange={(e) => upd('correct', e.target.value)}
-          placeholder="e.g. Kabɩyɛ"
-        />
+        <Input value={correct} onChange={(e) => upd('correct', e.target.value)} placeholder="e.g. Kabɩyɛ" />
         {/* The count is shown as you type because the rule is invisible otherwise: the
             wrong spellings never appear in this form, so nothing else on screen says
             why a one-special word is unusable. */}
         <p className={specials >= 2 ? 'text-muted-foreground mt-1 text-sm' : 'mt-1 text-sm text-red-600'}>
-          {specials} of ɖ ɛ ɣ ɩ ŋ ɔ ʋ ñ. Two or more are needed — the wrong spellings are derived by swapping each
-          for the plain letter a French keyboard reaches for, so one letter means one distractor.
+          {specials} of ɖ ɛ ɣ ɩ ŋ ɔ ʋ ñ. Two or more are needed — the wrong spellings are derived by swapping each for
+          the plain letter a French keyboard reaches for, so one letter means one distractor.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label className="text-sm font-medium">Gloss (EN) *</label>
-          <Input value={readLocalised(data, 'gloss', 'en')} onChange={(e) => updLocalised('gloss', 'en', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'gloss', 'en')}
+            onChange={(e) => updLocalised('gloss', 'en', e.target.value)}
+          />
         </div>
         <div>
           <label className="text-sm font-medium">Gloss (FR) *</label>
-          <Input value={readLocalised(data, 'gloss', 'fr')} onChange={(e) => updLocalised('gloss', 'fr', e.target.value)} />
+          <Input
+            value={readLocalised(data, 'gloss', 'fr')}
+            onChange={(e) => updLocalised('gloss', 'fr', e.target.value)}
+          />
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -687,8 +699,7 @@ function answerText(data: ActivityData): string {
 
 function ReadChooseFields({ data, onChange }: { data: ActivityData; onChange: (d: ActivityData) => void }) {
   const upd = (k: string, v: unknown) => onChange({ ...data, [k]: v })
-  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) =>
-    onChange(writeLocalised(data, field, lang, v))
+  const updLocalised = (field: string, lang: 'en' | 'fr', v: string) => onChange(writeLocalised(data, field, lang, v))
   const options = (data.options ?? {}) as Record<string, string[]>
 
   return (
@@ -757,25 +768,7 @@ export function ActivityDataFormInput(props: InputProps) {
     if (isSubmitted) void trigger(field.name)
   }, [activityType, isSubmitted, trigger, field.name])
 
-  const [local, setLocal] = useState<ActivityData>(() =>
-    typeof field.value === 'object' && field.value !== null ? (field.value as ActivityData) : {}
-  )
-
-  useEffect(() => {
-    if (typeof field.value === 'object' && field.value !== null) {
-      setLocal(field.value as ActivityData)
-    } else {
-      setLocal({})
-    }
-  }, [field.value])
-
-  const handleChange = useCallback(
-    (next: ActivityData) => {
-      setLocal(next)
-      field.onChange(next)
-    },
-    [field]
-  )
+  const data: ActivityData = typeof field.value === 'object' && field.value !== null ? field.value : {}
 
   if (!activityType) {
     return (
@@ -788,37 +781,37 @@ export function ActivityDataFormInput(props: InputProps) {
   let content: React.ReactNode
   switch (activityType) {
     case 'audio':
-      content = <AudioFields data={local} onChange={handleChange} />
+      content = <AudioFields data={data} onChange={field.onChange} />
       break
     case 'listen_choose':
-      content = <ListenChooseFields data={local} onChange={handleChange} />
+      content = <ListenChooseFields data={data} onChange={field.onChange} />
       break
     case 'listen_type':
-      content = <ListenTypeFields data={local} onChange={handleChange} />
+      content = <ListenTypeFields data={data} onChange={field.onChange} />
       break
     case 'match_pairs':
-      content = <MatchPairsFields data={local} onChange={handleChange} />
+      content = <MatchPairsFields data={data} onChange={field.onChange} />
       break
     case 'order_words':
-      content = <OrderWordsFields data={local} onChange={handleChange} />
+      content = <OrderWordsFields data={data} onChange={field.onChange} />
       break
     case 'fill_blank':
-      content = <FillBlankFields data={local} onChange={handleChange} />
+      content = <FillBlankFields data={data} onChange={field.onChange} />
       break
     case 'multiple_choice':
-      content = <MultipleChoiceFields data={local} onChange={handleChange} />
+      content = <MultipleChoiceFields data={data} onChange={field.onChange} />
       break
     case 'spell':
-      content = <SpellFields data={local} onChange={handleChange} />
+      content = <SpellFields data={data} onChange={field.onChange} />
       break
     case 'spot_letter':
-      content = <SpotLetterFields data={local} onChange={handleChange} />
+      content = <SpotLetterFields data={data} onChange={field.onChange} />
       break
     case 'read_choose':
-      content = <ReadChooseFields data={local} onChange={handleChange} />
+      content = <ReadChooseFields data={data} onChange={field.onChange} />
       break
     case 'true_false':
-      content = <TrueFalseFields data={local} onChange={handleChange} />
+      content = <TrueFalseFields data={data} onChange={field.onChange} />
       break
     default:
       content = <p className="text-muted-foreground text-sm">Unknown activity type: {String(activityType)}</p>

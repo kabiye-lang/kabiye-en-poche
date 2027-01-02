@@ -83,6 +83,7 @@ function AudioEditForm() {
     if (!record || saving) return
     const sameRow = opened?.id === record.id
     if (sameRow && matchesReviewed(record, reviewedSnapshot(opened, GUARDED_COLUMNS))) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft must wait for the save to end, and the reset shows a message
     setOpened(record)
     const text = textDraft(record)
     setName(text.name)

@@ -85,12 +85,12 @@ const NarrowHeader = () => {
       {open && (
         <div
           id="admin-menu"
-          className="mt-2 max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain border-t border-border px-4 py-2"
+          className="border-border mt-2 max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain border-t px-4 py-2"
         >
           <nav className="flex flex-col">
             <NavLinks className="flex h-11 items-center" onClick={() => setOpen(false)} />
           </nav>
-          <div className="mt-2 border-t border-border pt-3 pb-1">
+          <div className="border-border mt-2 border-t pt-3 pb-1">
             <UserNav />
           </div>
         </div>
