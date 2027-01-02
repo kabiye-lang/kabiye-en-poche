@@ -87,7 +87,11 @@ async function checkMenu({ context, width, expect }) {
     if (!(await isOpen())) await button.tap();
     await panel.waitFor({ state: "visible" });
   };
-  const closed = () => panel.waitFor({ state: "hidden" }).then(() => true, () => false);
+  const closed = () =>
+    panel.waitFor({ state: "hidden" }).then(
+      () => true,
+      () => false,
+    );
 
   expect((await button.innerText()).trim() || (await button.getAttribute("aria-label")), "the button has no name");
   expect((await button.boundingBox()).height >= 44, "the button is lower than 44 px");
@@ -149,7 +153,10 @@ async function checkMenu({ context, width, expect }) {
 
   await page.setViewportSize({ width: 768, height: 667 });
   await page.setViewportSize({ width, height: 667 });
-  expect(await becomes(page, () => !document.querySelector("nav [aria-expanded=true]")), "the menu is still open after 768 px");
+  expect(
+    await becomes(page, () => !document.querySelector("nav [aria-expanded=true]")),
+    "the menu is still open after 768 px",
+  );
 }
 
 async function checkPad({ context, width, expect }) {
@@ -161,7 +168,12 @@ async function checkPad({ context, width, expect }) {
     page.evaluate(() => {
       const box = document.querySelector("#alphabet [aria-live]").parentElement.getBoundingClientRect();
       const next = document.querySelector("#audience").getBoundingClientRect();
-      return { top: box.top, bottom: box.bottom, next: next.top + scrollY, screen: document.documentElement.clientHeight };
+      return {
+        top: box.top,
+        bottom: box.bottom,
+        next: next.top + scrollY,
+        screen: document.documentElement.clientHeight,
+      };
     });
   /** True when the tile that has the focus, or the given one, is not under something. */
   const isUncovered = (tile) =>
@@ -175,7 +187,10 @@ async function checkPad({ context, width, expect }) {
   await tile.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const before = await place();
   await (isPhone(width) ? tile.tap() : tile.click());
-  expect(await becomes(page, () => document.querySelector("#alphabet [aria-live]").innerText === "ɖ"), "the pad does not hold the letter");
+  expect(
+    await becomes(page, () => document.querySelector("#alphabet [aria-live]").innerText === "ɖ"),
+    "the pad does not hold the letter",
+  );
   const after = await place();
   expect(Math.abs(after.next - before.next) < 1, "the layout jumps when a letter is tapped");
 
@@ -184,7 +199,10 @@ async function checkPad({ context, width, expect }) {
     return;
   }
 
-  expect(after.top >= 0 && Math.abs(after.bottom - after.screen) <= 1, "the pad is not at the bottom of the screen after a tap");
+  expect(
+    after.top >= 0 && Math.abs(after.bottom - after.screen) <= 1,
+    "the pad is not at the bottom of the screen after a tap",
+  );
   expect(
     await pad.evaluate((el) => {
       const canvas = document.createElement("canvas").getContext("2d");
@@ -244,7 +262,10 @@ async function checkTextSize({ context, expect }) {
 
   const page = await openPage(context, { textSize: 32 });
   const doubled = await textSizes(page);
-  expect(sizes.length > 40 && sizes.length === doubled.length, `${sizes.length} texts at 100 %, ${doubled.length} at 200 %`);
+  expect(
+    sizes.length > 40 && sizes.length === doubled.length,
+    `${sizes.length} texts at 100 %, ${doubled.length} at 200 %`,
+  );
   const stuck = doubled.filter(({ size, display }, i) =>
     display ? size < sizes[i].size - 0.01 : Math.abs(size - 2 * sizes[i].size) > 0.01,
   );
@@ -253,7 +274,8 @@ async function checkTextSize({ context, expect }) {
   const faults = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const found = [];
-    if (document.documentElement.scrollWidth > width) found.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+    if (document.documentElement.scrollWidth > width)
+      found.push(`the page is ${document.documentElement.scrollWidth} px wide`);
 
     const lines = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -269,7 +291,8 @@ async function checkTextSize({ context, expect }) {
       while (getComputedStyle(box).display.startsWith("inline") && !box.matches("a, button")) box = box.parentElement;
       const limit = parent.closest("svg") ? { left: 0, right: width } : box.getBoundingClientRect();
       for (const { left, right, top, bottom } of range.getClientRects()) {
-        if (left < limit.left - 1 || right > limit.right + 1 || left < 0 || right > width) found.push(`"${name}" is cut`);
+        if (left < limit.left - 1 || right > limit.right + 1 || left < 0 || right > width)
+          found.push(`"${name}" is cut`);
         // The middle of the line: tight line heights let the empty edges of two lines meet.
         const quarter = (bottom - top) / 4;
         lines.push({ name, node, left, right, top: top + quarter, bottom: bottom - quarter });
@@ -294,14 +317,20 @@ async function checkLetters({ context, expect }) {
   const copy = await page.evaluate(
     (letters) =>
       [...document.querySelectorAll("body *:not(.kbp, .kbp *, svg, svg *, script)")]
-        .filter((el) => el.getClientRects().length && el.childNodes.length && [...el.childNodes].every((n) => n.nodeType === 3))
+        .filter(
+          (el) =>
+            el.getClientRects().length && el.childNodes.length && [...el.childNodes].every((n) => n.nodeType === 3),
+        )
         .map((el, i) => {
           el.dataset.check = i;
           return { text: el.textContent, letters: [...el.textContent].filter((c) => letters.includes(c)).length };
         }),
     LETTERS,
   );
-  expect(copy.some(({ letters }) => letters), "no interface copy names a Kabiyè letter");
+  expect(
+    copy.some(({ letters }) => letters),
+    "no interface copy names a Kabiyè letter",
+  );
 
   const cdp = await context.newCDPSession(page);
   await cdp.send("DOM.enable");
@@ -310,7 +339,9 @@ async function checkLetters({ context, expect }) {
   for (const [i, { text, letters }] of copy.entries()) {
     const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: `[data-check="${i}"]` });
     const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId });
-    const andika = fonts.filter((f) => f.isCustomFont && f.familyName.startsWith("Andika")).reduce((n, f) => n + f.glyphCount, 0);
+    const andika = fonts
+      .filter((f) => f.isCustomFont && f.familyName.startsWith("Andika"))
+      .reduce((n, f) => n + f.glyphCount, 0);
     if (andika !== letters) {
       const used = fonts.map((f) => `${f.familyName} ${f.glyphCount}`).join(", ");
       expect(false, `"${text.slice(0, 30)}…" has ${letters} Kabiyè letters, drawn with ${used}`);

@@ -18,10 +18,7 @@ export default function Lockup({ className = "", decorative = false }: { classNa
       {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": "Kabiyè en Poche" })}
     >
       {/* K bubble */}
-      <path
-        d="M10 4h14a8 8 0 0 1 8 8v6a8 8 0 0 1-8 8H2V12a8 8 0 0 1 8-8z"
-        className="fill-laterite"
-      />
+      <path d="M10 4h14a8 8 0 0 1 8 8v6a8 8 0 0 1-8 8H2V12a8 8 0 0 1 8-8z" className="fill-laterite" />
       <path d="M2 26h6l-6 6z" className="fill-laterite" />
       <text
         x="17"
@@ -37,10 +34,7 @@ export default function Lockup({ className = "", decorative = false }: { classNa
       </text>
 
       {/* the reply */}
-      <path
-        d="M27 24h12a7 7 0 0 1 7 7v9H27a7 7 0 0 1-7-7v-2a7 7 0 0 1 7-7z"
-        className="fill-ink"
-      />
+      <path d="M27 24h12a7 7 0 0 1 7 7v9H27a7 7 0 0 1-7-7v-2a7 7 0 0 1 7-7z" className="fill-ink" />
       <path d="M46 40v6l-6-6z" className="fill-ink" />
       <text
         x="33"

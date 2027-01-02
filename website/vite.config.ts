@@ -7,12 +7,7 @@ import path from "path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
-  plugins: [
-    basicSsl(),
-    react(),
-    babel({ presets: [reactCompilerPreset()] }),
-    cloudflare(),
-  ],
+  plugins: [basicSsl(), react(), babel({ presets: [reactCompilerPreset()] }), cloudflare()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
