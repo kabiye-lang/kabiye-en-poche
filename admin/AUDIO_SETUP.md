@@ -6,6 +6,7 @@ The admin panel supports:
 
 - **Record audio** in the browser (MediaRecorder)
 - **Trim silence** at start/end (Web Audio API → WAV)
+- **Convert to WAV** before the upload, in the browser: WebM, Ogg and MP4 with Opus, which iPhones do not play or cut off. WAV, MP3 and M4A (AAC) are stored as they are. The `upload-audio` function does not convert: a file sent to it directly is stored unchanged
 - **Upload** to the private `audio-takes` bucket via Edge Function
 - **Search & select** existing audios when entering `audio_url`
 - **Manage audios** (list, edit tags) in the Audios section
@@ -14,8 +15,7 @@ The admin panel supports:
 
 ### 1. Database
 
-Already in place on the live project: the `audios` table, the public `audios` bucket and the
-delete trigger (step 4). The private `audio-takes` bucket and the storage policies come from the
+Already in place on the live project: the `audios` table and the public `audios` bucket. The private `audio-takes` bucket and the storage policies come from the
 migration in step 2. The others were created in the dashboard and have no migration file in this
 repo — the `20240225…` migrations this page used to cite never existed — so there is nothing to push. The table is recorded in the pipeline
 repository's schema capture, `kbp-content/supabase/migrations/00000000000000_captured_schema.sql`.
@@ -49,28 +49,13 @@ npx supabase functions deploy upload-audio --no-verify-jwt
 
 - **upload-audio**: `multipart/form-data` with `audio` (file), `name`, `description`, `tags` (comma-separated).  
   Auth uses the new JWT Signing Keys via `auth.getClaims()`, so the function is deployed with JWT verification off and verifies the token itself (the live function has `verify_jwt: false`; this repo has no `supabase/config.toml` to carry that setting).  
-  Storage deletion on row delete is handled by a DB trigger (see step 4) using the Storage REST API—no edge function needed.
+  Deleting a recording needs no function: the admin deletes its files itself (step 4).
 
-### 4. Trigger: Delete Storage on Row Delete (Optional)
+### 4. Deleting a recording
 
-The trigger `on_audios_delete_storage` (function `delete_audio_from_storage`) deletes the storage file when an audios row is deleted (covers direct SQL/cascades). It knows the public `audios` bucket only: the admin deletes the public copy, the row and the private file itself, and an SQL delete leaves the private file in `audio-takes`. Uses `extensions.http` to call the Storage API directly—no edge function required. It exists on the live project; like the table, it has no migration file.
+The admin deletes the public copy, the row and the private file, in this order, with the sign-in of the admin. Nothing to set up.
 
-**One-time setup** – add secrets to Supabase Vault (Dashboard → Project Settings → Vault, or SQL Editor):
-
-```sql
-SELECT vault.create_secret(
-  'https://YOUR_PROJECT_REF.supabase.co',
-  'Supabase Url',
-  'Base project URL (no trailing slash)'
-);
-SELECT vault.create_secret(
-  'your-service-role-key',
-  'Service Role Key',
-  'Service role key for Storage API auth'
-);
-```
-
-Get both from Dashboard → Project Settings → API.
+An SQL delete removes the row only, and the database refuses it while the public copy exists. Delete the files yourself on the Storage page, the public copy first.
 
 ### 5. Use in Admin
 

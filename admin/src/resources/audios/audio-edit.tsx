@@ -22,7 +22,14 @@ import {
   reviewedSnapshot,
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { assertAudioSize, deleteTake, PublishError, recordingFileName, uploadAudioToStorage } from '@/lib/audio-upload'
+import {
+  assertAudioSize,
+  deleteTake,
+  PublishError,
+  recordingFileName,
+  storedTitle,
+  uploadAudioToStorage,
+} from '@/lib/audio-upload'
 import { PlainError, plainError } from '@/lib/error-message'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
@@ -202,6 +209,7 @@ function AudioEditForm() {
             body
           )
         })
+        payload.name = storedTitle(String(payload.name), storagePath.split('.').pop()!)
         payload.storage_path = storagePath
         payload.mime_type = mimeType || 'audio/webm'
         payload.updated_at = new Date().toISOString()

@@ -35,7 +35,7 @@ const WordDetailsScreen: React.FC = () => {
   const headerHeight = useHeaderHeight()
   const [explainCodes, setExplainCodes] = useState(false)
   const { index: audioIndex } = useAudioIndex()
-  const { playAudio, stopAudio, isPlaying, isLoading: audioLoading } = useAudio()
+  const { playAudio, stopAudio, isPlaying, isLoading: audioLoading, error: audioError } = useAudio()
   if (isLoading) {
     // Bone blocks in the shape of the entry, never a spinner.
     return (
@@ -171,6 +171,10 @@ const WordDetailsScreen: React.FC = () => {
             />
           ) : null}
         </View>
+
+        {headwordAudio && audioError ? (
+          <Text className="text-foreground-secondary mt-1 text-[15px]">{t`Audio unavailable`}</Text>
+        ) : null}
 
         {entry_data.pronunciations && entry_data.pronunciations.length > 0 && (
           <Text kabiye className="text-foreground-secondary mt-1 text-[18px]">

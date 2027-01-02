@@ -154,6 +154,7 @@ msgstr "Audio content will be available soon."
 #: src/components/lesson-steps/listen-choose-step.tsx
 #: src/components/lesson-steps/listen-type-step.tsx
 #: src/components/lesson-steps/teach-step.tsx
+#: src/screens/dictionary/word.tsx
 msgid "Audio unavailable"
 msgstr ""
 

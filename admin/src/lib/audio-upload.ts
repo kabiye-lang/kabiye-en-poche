@@ -1,5 +1,6 @@
 import { HttpError } from 'ra-core'
 
+import { convertToWav } from '@/lib/audio-trim'
 import { assertOnline, PlainError } from '@/lib/error-message'
 import { readFailure } from '@/lib/read-failure'
 import { requireSession } from '@/lib/session'
@@ -9,15 +10,7 @@ import { supabase } from '@/supabase'
 const storageFailure = (error: { message: string; status?: number; statusCode?: string }) =>
   readFailure(error, Number(error.statusCode) || error.status || 0)
 
-/** The limit of the upload-audio function. */
-export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
-
-/** Refuse a file over the limit. Call it on the final blob, before any upload. */
-export function assertAudioSize(blob: Blob): void {
-  if (blob.size <= MAX_AUDIO_BYTES) return
-  const size = (blob.size / (1024 * 1024)).toFixed(1)
-  throw new PlainError(`The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved.`)
-}
+export { assertAudioSize, MAX_AUDIO_BYTES } from '@/lib/audio-size'
 
 /**
  * Read what a file holds from its first bytes. A typed name says nothing about the bytes, and
@@ -36,6 +29,37 @@ async function readAudioFormat(blob: Blob): Promise<{ extension: string; type: s
   throw new PlainError('This file type is not supported. Use an M4A, MP3, WAV, WebM or OGG file.')
 }
 
+/** Whether an MP4 holds Opus: its `moov` box, which describes the tracks, then has a `dOps` box. */
+async function isOpusMp4(blob: Blob): Promise<boolean> {
+  const bytes = await blob.arrayBuffer()
+  const view = new DataView(bytes)
+  let start = 0
+  while (start + 8 <= bytes.byteLength) {
+    let size = view.getUint32(start)
+    // 1: the size is in the next 8 bytes. 0: the box goes on to the end of the file.
+    if (size === 1 && start + 16 <= bytes.byteLength) size = Number(view.getBigUint64(start + 8))
+    if (size === 0) size = bytes.byteLength - start
+    if (size < 8) return false
+    const box = new Uint8Array(bytes, start, Math.min(size, bytes.byteLength - start))
+    if (view.getUint32(start + 4) === 0x6d6f6f76) return new TextDecoder('latin1').decode(box).includes('dOps')
+    start += size
+  }
+  return false
+}
+
+/**
+ * Give the file to store. An iPhone does not play WebM, cuts off MP4 with Opus, and plays Ogg
+ * only from iOS 18.4, so these become WAV. Other files stay as they are.
+ */
+async function playableAudio(file: Blob) {
+  const { extension, type } = await readAudioFormat(file)
+  const converted = extension === 'webm' || extension === 'ogg' || (extension === 'm4a' && (await isOpusMp4(file)))
+  if (!converted) return { blob: new Blob([file], { type }), extension, type, converted }
+
+  const blob = await convertToWav(file)
+  return { blob, extension: 'wav', type: blob.type, converted }
+}
+
 export interface UploadAudioResult {
   id: string
   storage_path: string
@@ -50,11 +74,11 @@ export async function uploadAudio(
   assertOnline()
   const session = await requireSession()
 
-  const { extension, type } = await readAudioFormat(file)
+  const { blob, extension, converted } = await playableAudio(file)
   const formData = new FormData()
   // The function takes the extension from this name, and the type from the blob.
-  formData.append('audio', new Blob([file], { type }), `audio.${extension}`)
-  formData.append('name', metadata.name || 'Untitled')
+  formData.append('audio', blob, `audio.${extension}`)
+  formData.append('name', (converted ? storedTitle(metadata.name, extension) : metadata.name) || 'Untitled')
   if (metadata.description) formData.append('description', metadata.description)
   formData.append('tags', metadata.tags.join(', '))
 
@@ -134,7 +158,7 @@ export async function deleteTake(storagePath: string): Promise<void> {
   if (error) throw storageFailure(error)
 }
 
-const AUDIO_EXTENSIONS = ['webm', 'wav', 'mp3', 'm4a', 'ogg', 'oga'] as const
+const AUDIO_EXTENSIONS = ['webm', 'weba', 'wav', 'mp3', 'm4a', 'mp4', 'ogg', 'oga', 'opus'] as const
 
 /**
  * Pick the extension for the name of a recording from the type its recorder reports,
@@ -161,13 +185,18 @@ export function recordingFileName(name: string, blob: Blob): string {
   return `${base || `audio-${Date.now()}`}.${getExtension(blob)}`
 }
 
+/** Give a title the extension of the stored file. A title without an extension stays as it is. */
+export function storedTitle(title: string, extension: string): string {
+  return title.replace(AUDIO_EXTENSION_SUFFIX, `.${extension}`)
+}
+
 /** Upload audio blob to the private bucket only (for replace/edit flow). Returns storage_path. */
-export async function uploadAudioToStorage(blob: Blob): Promise<{ storagePath: string; mimeType: string }> {
+export async function uploadAudioToStorage(file: Blob): Promise<{ storagePath: string; mimeType: string }> {
   assertOnline()
-  const { extension, type } = await readAudioFormat(blob)
+  const { blob, extension, type } = await playableAudio(file)
   const storagePath = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${extension}`
   // For a Blob, storage-js sends the type of the Blob and ignores contentType.
-  const { error } = await supabase.storage.from('audio-takes').upload(storagePath, new Blob([blob], { type }), {
+  const { error } = await supabase.storage.from('audio-takes').upload(storagePath, blob, {
     upsert: false,
   })
   if (error) throw storageFailure(error)
