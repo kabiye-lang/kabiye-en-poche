@@ -183,10 +183,27 @@ describe('a recording that an iPhone cannot play', () => {
   ]
   /** The browser decodes every file to this many stereo samples: 1 on the left, 0 on the right. */
   let samples: number
+  /** The duration that the player finds, in seconds. */
+  let duration: number
   const decodeAudioData = vi.fn()
 
   beforeEach(() => {
     samples = 4
+    duration = 1
+    // As in Chrome with a recording of MediaRecorder: no duration before a jump to the end.
+    vi.stubGlobal(
+      'Audio',
+      class extends EventTarget {
+        duration = Infinity
+        set src(_url: string) {
+          queueMicrotask(() => this.dispatchEvent(new Event('loadedmetadata')))
+        }
+        set currentTime(_seconds: number) {
+          this.duration = duration
+          queueMicrotask(() => this.dispatchEvent(new Event('durationchange')))
+        }
+      }
+    )
     decodeAudioData.mockReset().mockImplementation(async () => ({
       numberOfChannels: 2,
       sampleRate: 48_000,
@@ -237,6 +254,15 @@ describe('a recording that an iPhone cannot play', () => {
     await expect(uploadAudio(blobOf(WEBM), { name: 'keɖe', tags: ['a'] })).rejects.toThrow(message)
     expect(upload).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the upload', uploadAudioToStorage],
+    ['the trim', trimSilence],
+  ])('is refused by %s before it is decoded when it lasts an hour', async (_what, run) => {
+    duration = 3600
+    await expect(run(blobOf(WEBM))).rejects.toThrow('which takes 329.6 MB, and the limit is 10 MB. Nothing was saved.')
+    expect(decodeAudioData).not.toHaveBeenCalled()
   })
 
   it('gives the same sentence when the trim cannot decode it', async () => {

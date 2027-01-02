@@ -10,17 +10,7 @@ import { supabase } from '@/supabase'
 const storageFailure = (error: { message: string; status?: number; statusCode?: string }) =>
   readFailure(error, Number(error.statusCode) || error.status || 0)
 
-/** The limit of the upload-audio function. */
-export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
-
-/** Refuse a file over the limit. Call it on the final blob, before any upload. */
-export function assertAudioSize(blob: Blob): void {
-  if (blob.size <= MAX_AUDIO_BYTES) return
-  const size = (blob.size / (1024 * 1024)).toFixed(1)
-  throw new PlainError(
-    `The file is too large: ${size} MB. The limit is 10 MB. Nothing was saved. Use a shorter recording, or an MP3 or M4A (AAC) file.`
-  )
-}
+export { assertAudioSize, MAX_AUDIO_BYTES } from '@/lib/audio-size'
 
 /**
  * Read what a file holds from its first bytes. A typed name says nothing about the bytes, and
@@ -67,12 +57,6 @@ async function playableAudio(file: Blob) {
   if (!converted) return { blob: new Blob([file], { type }), extension, type, converted }
 
   const blob = await convertToWav(file)
-  if (blob.size > MAX_AUDIO_BYTES) {
-    const size = (blob.size / (1024 * 1024)).toFixed(1)
-    throw new PlainError(
-      `The recording is too long. iPhones need it as a WAV file, which takes ${size} MB, and the limit is 10 MB. Nothing was saved. Record at most 1 min 45 s, or upload an MP3 or M4A (AAC) file.`
-    )
-  }
   return { blob, extension: 'wav', type: blob.type, converted }
 }
 
