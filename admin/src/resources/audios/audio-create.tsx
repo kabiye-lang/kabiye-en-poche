@@ -5,6 +5,7 @@ import { useNotify, useRedirect, useUpdate } from 'react-admin'
 
 import { Create } from '@/components/pages'
 import { Input } from '@/components/ui/input'
+import { useMicrophone } from '@/hooks/use-microphone'
 import { useMounted } from '@/hooks/use-mounted'
 import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useSaveLock } from '@/hooks/use-save-lock'
@@ -29,6 +30,7 @@ export const AudioCreate = () => {
   const [update] = useUpdate()
   const mounted = useMounted()
   const saveFailure = useSaveFailure()
+  const openMicrophone = useMicrophone()
   const [mode, setMode] = useState<InputMode>('record')
   const [file, setFile] = useState<File | null>(null)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
@@ -55,7 +57,8 @@ export const AudioCreate = () => {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMicrophone()
+      if (!stream) return
       const recorder = new MediaRecorder(stream)
       chunksRef.current = []
       recorder.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data)
