@@ -29,10 +29,19 @@ allowBuilds:
 # an exact pin silently caps every workspace until someone bumps it by hand.
 # `pnpm check-duplicates` asserts the same one-copy invariant from the lockfile.
 #
-# Metro needs no entry any more: its 14 pins came out once uniwind@1.9.0 began declaring
-# metro as a peer `*`, so nothing pulls a second copy and the resolution is bounded by
-# @react-native/community-cli-plugin's `^0.84.3`.
 overrides:
+  # react-hook-form 7.92 to 7.94 mark an untouched activity form as changed, so the admin
+  # asks "You have changes that are not saved" for nothing (unsaved-work.test.tsx, "asks
+  # nothing on an untouched activity"). Drop the entry once that test passes without it.
+  'react-hook-form': '7.91.0'
+  # Expo 58.1 bundles with metro 0.88 (@expo/metro), while react-native 0.88 still asks for
+  # ^0.87.1. Two copies made every bundle fail once (3b69310). Drop the five entries once
+  # react-native itself asks for 0.88 or later.
+  '@react-native/community-cli-plugin>metro': '^0.88.2'
+  '@react-native/metro-config>metro-config': '^0.88.2'
+  '@react-native/metro-config>metro-runtime': '^0.88.2'
+  'react-native>metro-runtime': '^0.88.2'
+  'react-native>metro-source-map': '^0.88.2'
   # ra-supabase-core@3.5.2 depends on `^2.48.1` — a real dependency, not a peer — and pnpm
   # never re-resolves a lockfile entry that still satisfies its range. So every
   # `fix: upgrade deps` walks admin's own range forward while ra-supabase-core stays
