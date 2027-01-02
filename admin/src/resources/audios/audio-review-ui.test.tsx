@@ -127,6 +127,11 @@ describe('audio edit form', () => {
     current = replaced
     await act(async () => queryClient.invalidateQueries())
     await waitFor(() => document.querySelector('audio[src$="b.wav"]'), 'the refetched file')
+    // Checked before the save: its "Element updated" message replaces this one.
+    await waitFor(
+      () => document.body.textContent?.includes('This recording changed since you opened it'),
+      'the message about the replaced file',
+    )
 
     const nameLabel = byText('label', 'Name *')
     await type(nameLabel?.parentElement?.querySelector('input') as HTMLInputElement, 'renamed')
@@ -136,7 +141,6 @@ describe('audio edit form', () => {
     const [, params] = update.mock.calls[0] as unknown as [string, { data: RaRecord; previousData: RaRecord }]
     expect(params.data.status).toBe('pending')
     expect(params.previousData.storage_path).toBe('b.wav')
-    expect(document.body.textContent).toContain('This recording changed since you opened it')
   })
 
   it('confirms a save in words, not as a raw plural template', async () => {
