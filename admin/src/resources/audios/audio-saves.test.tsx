@@ -189,6 +189,43 @@ async function pressEnter(element: HTMLElement) {
   return event
 }
 
+describe('the microphone', () => {
+  const stop = vi.fn()
+  const stream = { getTracks: () => [{ stop }] }
+  const leave = () => act(async () => root?.render(null))
+
+  beforeEach(() => stop.mockReset())
+
+  it.each(['/audios/create', '/audios/a1', 'the picker'])(
+    'goes off when %s is left during a recording',
+    async (page) => {
+      navigator.mediaDevices.getUserMedia = async () => stream as unknown as MediaStream
+      if (page === 'the picker') {
+        await render(<AudioPickerModal open onClose={() => {}} onSelect={() => {}} />)
+        await click(await button('Record'))
+      } else {
+        await renderAdmin(page)
+        if (page === '/audios/a1') await click(await button('Record new'))
+      }
+      await click(await button('Start recording'))
+      await button('Stop')
+      expect(stop).not.toHaveBeenCalled()
+      await leave()
+      expect(stop).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('goes off when the page is left before the browser has given it', async () => {
+    let allow = (_stream: MediaStream) => {}
+    navigator.mediaDevices.getUserMedia = () => new Promise((resolve) => (allow = resolve))
+    await renderAdmin('/audios/create')
+    await click(await button('Start recording'))
+    await leave()
+    await act(async () => allow(stream as unknown as MediaStream))
+    expect(stop).toHaveBeenCalledOnce()
+  })
+})
+
 describe('a double click on a save button', () => {
   it('uploads one file from the create page while the approval check is still running', async () => {
     let approve = (_blocker: null) => {}

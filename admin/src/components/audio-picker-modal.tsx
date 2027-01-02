@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
+import { useMicrophone } from '@/hooks/use-microphone'
 import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useUnsavedWork } from '@/hooks/use-unsaved-work'
 import { audioSearchFilter } from '@/lib/audio-search'
@@ -44,12 +45,14 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const saveFailure = useSaveFailure()
+  const openMicrophone = useMicrophone()
   // A closed picker keeps its recording, so this runs before the `open` test below.
   useUnsavedWork(recording || recordedBlob !== null)
 
   useEffect(() => {
     if (!open || tab !== 'search') return
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the search starts here, so its loading state does too
     setLoading(true)
     const timer = setTimeout(async () => {
       let query = supabase
@@ -79,7 +82,8 @@ export function AudioPickerModal({ open, onClose, onSelect }: AudioPickerModalPr
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMicrophone()
+      if (!stream) return
       const recorder = new MediaRecorder(stream)
       chunksRef.current = []
       recorder.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data)

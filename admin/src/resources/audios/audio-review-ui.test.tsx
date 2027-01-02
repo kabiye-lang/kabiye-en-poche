@@ -130,7 +130,7 @@ describe('audio edit form', () => {
     // Checked before the save: its "Element updated" message replaces this one.
     await waitFor(
       () => document.body.textContent?.includes('This recording changed since you opened it'),
-      'the message about the replaced file',
+      'the message about the replaced file'
     )
 
     const nameLabel = byText('label', 'Name *')
@@ -145,7 +145,9 @@ describe('audio edit form', () => {
 
   it('confirms a save in words, not as a raw plural template', async () => {
     const row = audio({ id: 'a2' })
-    const update = vi.fn(async (_resource: string, params: { data: RaRecord }) => ({ data: { ...row, ...params.data } }))
+    const update = vi.fn(async (_resource: string, params: { data: RaRecord }) => ({
+      data: { ...row, ...params.data },
+    }))
     await renderAdmin('/audios/a2', {
       getOne: async () => ({ data: row }),
       update,

@@ -780,9 +780,9 @@ describe('a content edit never replaces a change made since the page was opened'
     const letter = { id: 'ɖ', type: 'consonant' }
     db.tables.alphabet_letters = [letter]
     const data = { ...letter, ...change, id: 'Ɖ' }
-    await expect(
-      dataProvider.update('alphabet_letters', { id: 'ɖ', data, previousData: letter })
-    ).rejects.toThrow('The ID cannot be changed. Nothing was saved.')
+    await expect(dataProvider.update('alphabet_letters', { id: 'ɖ', data, previousData: letter })).rejects.toThrow(
+      'The ID cannot be changed. Nothing was saved.'
+    )
     expect(baseUpdate).not.toHaveBeenCalled()
   })
 })

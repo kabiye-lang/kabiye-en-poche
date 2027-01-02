@@ -10,6 +10,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      ".cloudflare",
       "src/components/ui/*",
       "src/hooks/use-toast.ts",
       "src/lib/utils.ts",

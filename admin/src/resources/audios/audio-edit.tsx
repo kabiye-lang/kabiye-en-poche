@@ -7,6 +7,7 @@ import { DeleteButton, ShowButton, TopToolbar, useNotify, useRecordContext, useR
 import { Edit } from '@/components/pages'
 import { PrivateAudio } from '@/components/private-audio'
 import { Input } from '@/components/ui/input'
+import { useMicrophone } from '@/hooks/use-microphone'
 import { useMounted } from '@/hooks/use-mounted'
 import { useSaveFailure } from '@/hooks/use-save-failure'
 import { useSaveLock } from '@/hooks/use-save-lock'
@@ -58,6 +59,7 @@ function AudioEditForm() {
   const [update] = useUpdate()
   const mounted = useMounted()
   const saveFailure = useSaveFailure()
+  const openMicrophone = useMicrophone()
   const [replaceMode, setReplaceMode] = useState<ReplaceMode>('keep')
   const [file, setFile] = useState<File | null>(null)
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null)
@@ -83,6 +85,7 @@ function AudioEditForm() {
     if (!record || saving) return
     const sameRow = opened?.id === record.id
     if (sameRow && matchesReviewed(record, reviewedSnapshot(opened, GUARDED_COLUMNS))) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft must wait for the save to end, and the reset shows a message
     setOpened(record)
     const text = textDraft(record)
     setName(text.name)
@@ -113,7 +116,8 @@ function AudioEditForm() {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMicrophone()
+      if (!stream) return
       const recorder = new MediaRecorder(stream)
       chunksRef.current = []
       recorder.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data)

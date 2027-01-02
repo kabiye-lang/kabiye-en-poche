@@ -15,6 +15,7 @@ export function ReviewedSelection({ children }: { children: React.ReactNode }) {
   const [snapshots, setSnapshots] = useState<Record<string, RaRecord>>({})
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a snapshot outlives the page of data it came from
     setSnapshots((current) => {
       const selected = new Set(selectedIds.map(String))
       const next: Record<string, RaRecord> = {}
