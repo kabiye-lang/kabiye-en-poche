@@ -12,6 +12,7 @@ vi.mock('@/supabase', () => ({
 
 const { assertAudioSize, getExtension, MAX_AUDIO_BYTES, recordingFileName, uploadAudio, uploadAudioToStorage } =
   await import('./audio-upload')
+const { trimSilence } = await import('./audio-trim')
 
 /** A blob with these first bytes, one character for each byte. */
 const blobOf = (bytes: string, type = '') => new Blob([Uint8Array.from(bytes, (c) => c.charCodeAt(0))], { type })
@@ -151,9 +152,7 @@ describe('uploadAudioToStorage', () => {
   it.each([
     ['MP4 as audio/x-m4a', blobOf(MP4, 'audio/x-m4a'), 'm4a', 'audio/mp4'],
     ['MP4 as video/webm', blobOf(MP4, 'video/webm'), 'm4a', 'audio/mp4'],
-    ['WebM', blobOf('\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\xf7\x81', 'video/webm'), 'webm', 'audio/webm'],
     ['WAV', blobOf(WAV), 'wav', 'audio/wav'],
-    ['Ogg', blobOf('OggS\x00\x02\x00\x00\x00\x00\x00\x00', 'application/ogg'), 'ogg', 'audio/ogg'],
     ['MP3 with an ID3 tag', blobOf('ID3\x04\x00\x00\x00\x00\x00\x23TS'), 'mp3', 'audio/mpeg'],
     ['MP3 without a tag', blobOf('\xff\xfb\x90\x64\x00\x0f\xf0\x00\x00\x69\x00\x00'), 'mp3', 'audio/mpeg'],
     ['MP3 of 22 kHz without a tag', blobOf('\xff\xf3\x40\xc4\x00\x14\x60\x6e\x78\x1f\x58\x18'), 'mp3', 'audio/mpeg'],
@@ -171,5 +170,77 @@ describe('uploadAudioToStorage', () => {
   it.each(unsupported)('refuses %s and stores nothing', async (_what, blob) => {
     await expect(uploadAudioToStorage(blob)).rejects.toThrow(UNSUPPORTED)
     expect(upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('a recording that an iPhone cannot play', () => {
+  const box = (type: string, content = '') => `\x00\x00\x00${String.fromCharCode(8 + content.length)}${type}${content}`
+  const WEBM = '\x1a\x45\xdf\xa3\x9f\x42\x86\x81\x01\x42\xf7\x81'
+  const unplayable: [string, Blob][] = [
+    ['WebM', blobOf(WEBM, 'video/webm')],
+    ['Ogg', blobOf('OggS\x00\x02\x00\x00\x00\x00\x00\x00', 'application/ogg')],
+    ['MP4 with Opus', blobOf(box('ftyp', 'isom') + box('mdat', 'x') + box('moov', box('dOps')), 'audio/mp4')],
+  ]
+  /** The browser decodes every file to this many stereo samples: 1 on the left, 0 on the right. */
+  let samples: number
+  const decodeAudioData = vi.fn()
+
+  beforeEach(() => {
+    samples = 4
+    decodeAudioData.mockReset().mockImplementation(async () => ({
+      numberOfChannels: 2,
+      sampleRate: 48_000,
+      length: samples,
+      getChannelData: (channel: number) => new Float32Array(samples).fill(channel === 0 ? 1 : 0),
+    }))
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      class {
+        decodeAudioData = decodeAudioData
+      }
+    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: '1' }) }))
+    getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } } })
+    upload.mockReset().mockResolvedValue({ error: null })
+  })
+
+  it.each(unplayable)('%s is stored as a mono WAV', async (_what, blob) => {
+    const { storagePath, mimeType } = await uploadAudioToStorage(blob)
+
+    const sent: Blob = upload.mock.calls[0][1]
+    expect(storagePath).toMatch(/\.wav$/)
+    expect([mimeType, sent.type]).toEqual(['audio/wav', 'audio/wav'])
+    const wav = new DataView(await sent.arrayBuffer())
+    const [channels, rate, dataLength] = [wav.getUint16(22, true), wav.getUint32(24, true), wav.getUint32(40, true)]
+    expect([channels, rate, dataLength, wav.byteLength]).toEqual([1, 48_000, 8, 52])
+    expect(wav.getInt16(44, true)).toBe(0x3fff)
+  })
+
+  it.each(unplayable)('%s is sent to the function as a WAV, and its title says so', async (_what, blob) => {
+    await uploadAudio(blob, { name: 'keɖe.webm', tags: ['a'] })
+
+    const body = vi.mocked(fetch).mock.calls[0][1]?.body as FormData
+    expect(body.get('audio')).toMatchObject({ name: 'audio.wav', type: 'audio/wav' })
+    expect(body.get('name')).toBe('keɖe.wav')
+  })
+
+  it.each([
+    ['is too large as a WAV', () => (samples = MAX_AUDIO_BYTES / 2), 'Record at most 1 min 45 s'],
+    [
+      'cannot be decoded',
+      () => decodeAudioData.mockRejectedValue(new DOMException('no', 'EncodingError')),
+      'This browser cannot read this audio file.',
+    ],
+  ])('is refused, and nothing is sent, when it %s', async (_when, arrange, message) => {
+    arrange()
+    await expect(uploadAudioToStorage(blobOf(WEBM))).rejects.toThrow(message)
+    await expect(uploadAudio(blobOf(WEBM), { name: 'keɖe', tags: ['a'] })).rejects.toThrow(message)
+    expect(upload).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('gives the same sentence when the trim cannot decode it', async () => {
+    decodeAudioData.mockRejectedValue(new DOMException('no', 'EncodingError'))
+    await expect(trimSilence(blobOf(WEBM))).rejects.toThrow('This browser cannot read this audio file.')
   })
 })

@@ -22,7 +22,14 @@ import {
   reviewedSnapshot,
 } from '@/lib/audio-review'
 import { trimSilence } from '@/lib/audio-trim'
-import { assertAudioSize, deleteTake, PublishError, recordingFileName, uploadAudioToStorage } from '@/lib/audio-upload'
+import {
+  assertAudioSize,
+  deleteTake,
+  PublishError,
+  recordingFileName,
+  uploadAudioToStorage,
+  wavTitle,
+} from '@/lib/audio-upload'
 import { PlainError, plainError } from '@/lib/error-message'
 
 import { AudioReviewFieldsInput } from './audio-review-fields'
@@ -193,7 +200,7 @@ function AudioEditForm() {
 
       if (newBlob) {
         assertAudioSize(newBlob)
-        const { storagePath, mimeType } = await uploadAudioToStorage(newBlob).catch((err: unknown) => {
+        const { storagePath, mimeType, converted } = await uploadAudioToStorage(newBlob).catch((err: unknown) => {
           // The row still has its old file, also when only the answer was lost.
           const { message, status, body } = plainError(err)
           throw new PlainError(
@@ -202,6 +209,7 @@ function AudioEditForm() {
             body
           )
         })
+        if (converted) payload.name = wavTitle(String(payload.name))
         payload.storage_path = storagePath
         payload.mime_type = mimeType || 'audio/webm'
         payload.updated_at = new Date().toISOString()

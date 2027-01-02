@@ -1,13 +1,12 @@
-/**
- * Trim silence from the start and end of an audio buffer using Web Audio API.
- * Returns a WAV blob (lossless, widely supported).
- */
+import { PlainError } from '@/lib/error-message'
 
 const SILENCE_THRESHOLD = 0.01
 const WINDOW_MS = 30
+const SAMPLE_RATE = 48_000
 
+/** Mix all channels into a mono WAV of 16 bits. */
 function audioBufferToWav(buffer: AudioBuffer): Blob {
-  const numChannels = buffer.numberOfChannels
+  const numChannels = 1
   const sampleRate = buffer.sampleRate
   const format = 1
   const bitDepth = 16
@@ -45,10 +44,11 @@ function audioBufferToWav(buffer: AudioBuffer): Blob {
   view.setUint32(offset, dataLen, true)
   offset += 4
 
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c))
   for (let i = 0; i < buffer.length; i++) {
     let s = 0
-    for (let c = 0; c < numChannels; c++) s += buffer.getChannelData(c)[i]
-    s /= numChannels
+    for (const channel of channels) s += channel[i]
+    s /= channels.length
     const sample = Math.max(-1, Math.min(1, s))
     view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true)
     offset += 2
@@ -57,10 +57,30 @@ function audioBufferToWav(buffer: AudioBuffer): Blob {
   return new Blob([arrayBuffer], { type: 'audio/wav' })
 }
 
+/** Decode at a fixed rate: an AudioContext takes the rate of the sound card, and a WAV at 192 kHz is 4 times larger. */
+async function decodeAudio(blob: Blob): Promise<AudioBuffer> {
+  const bytes = await blob.arrayBuffer()
+  try {
+    return await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(bytes)
+  } catch (err) {
+    console.error(err)
+    throw new PlainError(
+      'This browser cannot read this audio file. Nothing was saved. Try again in Chrome, or use an MP3, WAV or M4A (AAC) file.'
+    )
+  }
+}
+
+/** Convert any recording that this browser can decode to WAV, which every iPhone plays. */
+export async function convertToWav(blob: Blob): Promise<Blob> {
+  return audioBufferToWav(await decodeAudio(blob))
+}
+
+/**
+ * Trim silence from the start and end of a recording. Returns a WAV, or the recording
+ * itself when it is too quiet to find where the sound starts.
+ */
 export async function trimSilence(blob: Blob): Promise<Blob> {
-  const arrayBuffer = await blob.arrayBuffer()
-  const audioContext = new AudioContext()
-  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer)
+  const audioBuffer = await decodeAudio(blob)
 
   const channelData = audioBuffer.getChannelData(0)
   const sampleRate = audioBuffer.sampleRate

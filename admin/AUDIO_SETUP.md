@@ -6,6 +6,7 @@ The admin panel supports:
 
 - **Record audio** in the browser (MediaRecorder)
 - **Trim silence** at start/end (Web Audio API → WAV)
+- **Convert to WAV** before the upload, in the browser: WebM, Ogg and MP4 with Opus, which iPhones do not play or cut off. WAV, MP3 and M4A (AAC) are stored as they are. The `upload-audio` function does not convert: a file sent to it directly is stored unchanged
 - **Upload** to the private `audio-takes` bucket via Edge Function
 - **Search & select** existing audios when entering `audio_url`
 - **Manage audios** (list, edit tags) in the Audios section

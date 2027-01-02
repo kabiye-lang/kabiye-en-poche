@@ -313,6 +313,19 @@ describe('a failed upload on the edit page', () => {
   })
 })
 
+describe('a WebM file that the upload converts to WAV', () => {
+  it('gets a title that says WAV on the edit page', async () => {
+    uploadAudioToStorage.mockResolvedValue({ storagePath: 'new.wav', mimeType: 'audio/wav', converted: true })
+    const update = await renderAdmin('/audios/a1')
+    await type(await placeholder('keɖe'), 'keɖe.webm')
+    await click(await button('Upload new'))
+    await chooseFile(new File(['x'], 'take.webm', { type: 'audio/webm' }))
+    await click(await button('Save'))
+    await waitFor(() => update.mock.calls.length > 0, 'the update call')
+    expect(update.mock.calls[0][1].data).toMatchObject({ name: 'keɖe.wav', mime_type: 'audio/wav' })
+  })
+})
+
 describe('an untrimmed MP4 recording is named .m4a', () => {
   it('on the create page', async () => {
     await renderAdmin('/audios/create')
