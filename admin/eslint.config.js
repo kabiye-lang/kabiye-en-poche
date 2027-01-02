@@ -35,20 +35,10 @@ export default tseslint.config(
         "warn",
         { allowConstantExport: true },
       ],
-      "no-unused-vars": [
-        "error",
-        {
-          args: "all",
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-          destructuredArrayIgnorePattern: "^_",
-          varsIgnorePattern: "^_",
-          ignoreRestSiblings: true,
-        },
-      ],
+      // The TypeScript rule replaces it: this one reports parameter names in function types.
+      "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": [
-        "off",
+        "error",
         {
           args: "all",
           argsIgnorePattern: "^_",

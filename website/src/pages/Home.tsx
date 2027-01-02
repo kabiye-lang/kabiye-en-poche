@@ -28,8 +28,7 @@ const translations = {
       "Lessons, a dictionary of 9,738 words and a keyboard for the letters your phone doesn't have — for the language of northern Togo, in English and French. Free, open source, no ads.",
     comingSoon: "Coming to iPhone and Android.",
     followProject: "Follow the project on GitHub",
-    glyphCaption:
-      "One of eight letters French cannot write. There are 32 in all.",
+    glyphCaption: "One of eight letters French cannot write. There are 32 in all.",
     discoverTitle: "One of Togo's two national languages.",
     discoverText:
       "Kabiyè is a Gur language of northern Togo. This is a place to read it, to write it, and to pass it on.",
@@ -78,8 +77,7 @@ const translations = {
     audienceHeritageBody:
       "Words you half-know, made whole. Short private lessons, each ending with the words you met, saved to your own list.",
     audienceNew: "I'm new to it.",
-    audienceNewBody:
-      "Greetings and everyday words first — practical Kabiyè for living and working in the Kara region.",
+    audienceNewBody: "Greetings and everyday words first — practical Kabiyè for living and working in the Kara region.",
     // The mock says "five words"; the generator asks for four to eight, so the site
     // says what the app does rather than what the mock guessed.
     howBody:
@@ -122,9 +120,7 @@ const translations = {
       { label: "Contribute", href: "#contribute" },
     ],
     footerMore: "More",
-    footerMoreLinks: [
-      { label: "GitHub", href: REPO_URL },
-    ],
+    footerMoreLinks: [{ label: "GitHub", href: REPO_URL }],
   },
   fr: {
     title: "Kabiyè en poche",
@@ -135,11 +131,9 @@ const translations = {
       "Des leçons, un dictionnaire de 9 738 mots et un clavier pour les lettres que votre téléphone n'a pas — pour la langue du nord du Togo, en français et en anglais. Gratuit, libre, sans publicité.",
     comingSoon: "Bientôt sur iPhone et Android.",
     followProject: "Suivre le projet sur GitHub",
-    glyphCaption:
-      "L'une des huit lettres que le français ne peut pas écrire. Il y en a 32 en tout.",
+    glyphCaption: "L'une des huit lettres que le français ne peut pas écrire. Il y en a 32 en tout.",
     discoverTitle: "L'une des deux langues nationales du Togo.",
-    discoverText:
-      "Le kabiyè est une langue gur du nord du Togo. Ici, on le lit, on l'écrit, et on le transmet.",
+    discoverText: "Le kabiyè est une langue gur du nord du Togo. Ici, on le lit, on l'écrit, et on le transmet.",
     features: [
       "Des leçons qui enseignent un mot à la fois, puis vous demandent de l'écrire",
       "Un dictionnaire de 9 738 entrées, tiré d'un dictionnaire kabiyè–français imprimé",
@@ -169,8 +163,7 @@ const translations = {
     padClear: "Effacer",
     padCopy: "Copier",
     padCopied: "Copié",
-    padCopyFailed:
-      "Copie impossible — sélectionnez le texte et copiez-le vous-même.",
+    padCopyFailed: "Copie impossible — sélectionnez le texte et copiez-le vous-même.",
     navMenu: "Menu",
     navAlphabet: "Alphabet",
     navLessons: "Leçons",
@@ -226,16 +219,44 @@ const translations = {
       { label: "Contribuer", href: "#contribute" },
     ],
     footerMore: "Plus",
-    footerMoreLinks: [
-      { label: "GitHub", href: REPO_URL },
-    ],
+    footerMoreLinks: [{ label: "GitHub", href: REPO_URL }],
   },
 };
 
 /** The 32 Kabiyè letters, in the order the alphabet teaches them. */
 const ALPHABET = [
-  "a", "aɣ", "b", "c", "d", "ɖ", "e", "eɣ", "ɛ", "ɛɣ", "f", "g", "gb", "ɣ", "h", "i",
-  "iɣ", "ɩ", "ɩɣ", "j", "k", "kp", "l", "m", "n", "ñ", "ŋ", "o", "ɔ", "p", "r", "s",
+  "a",
+  "aɣ",
+  "b",
+  "c",
+  "d",
+  "ɖ",
+  "e",
+  "eɣ",
+  "ɛ",
+  "ɛɣ",
+  "f",
+  "g",
+  "gb",
+  "ɣ",
+  "h",
+  "i",
+  "iɣ",
+  "ɩ",
+  "ɩɣ",
+  "j",
+  "k",
+  "kp",
+  "l",
+  "m",
+  "n",
+  "ñ",
+  "ŋ",
+  "o",
+  "ɔ",
+  "p",
+  "r",
+  "s",
 ];
 
 /** The eight a French keyboard cannot reach. These are the laterite tiles. */
@@ -315,10 +336,7 @@ export default function Home() {
           >
             {t.readyToStart}
           </a>
-          <MobileMenu
-            label={t.navMenu}
-            links={[...navLinks, { href: "#get-the-app", label: t.readyToStart }]}
-          />
+          <MobileMenu label={t.navMenu} links={[...navLinks, { href: "#get-the-app", label: t.readyToStart }]} />
         </div>
       </nav>
 
@@ -341,8 +359,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.1, ease: [0.2, 0.7, 0.2, 1] }}
             >
-              {t.heroLead}{" "}
-              <span className="kbp text-laterite">{t.heroWord}</span>
+              {t.heroLead} <span className="kbp text-laterite">{t.heroWord}</span>
             </motion.h1>
             <motion.p
               className="text-ink-quiet mt-6 max-w-[46ch] text-[1.0625rem] leading-[1.5]"
@@ -384,9 +401,7 @@ export default function Home() {
             >
               Ɖɖ
             </div>
-            <p className="text-ink-quiet mx-auto mt-6 max-w-[34ch] text-[0.875rem] leading-[1.4]">
-              {t.glyphCaption}
-            </p>
+            <p className="text-ink-quiet mx-auto mt-6 max-w-[34ch] text-[0.875rem] leading-[1.4]">{t.glyphCaption}</p>
           </motion.div>
         </div>
       </header>
@@ -474,16 +489,8 @@ export default function Home() {
                 {copyStatus === "copied" ? t.padCopied : t.padCopy}
               </button>
             </div>
-            <p
-              role="status"
-              aria-live="polite"
-              className="text-ink-quiet mt-3 text-[0.875rem]"
-            >
-              {copyStatus === "copied"
-                ? t.padCopied
-                : copyStatus === "failed"
-                  ? t.padCopyFailed
-                  : ""}
+            <p role="status" aria-live="polite" className="text-ink-quiet mt-3 text-[0.875rem]">
+              {copyStatus === "copied" ? t.padCopied : copyStatus === "failed" ? t.padCopyFailed : ""}
             </p>
           </div>
         </div>
@@ -575,12 +582,8 @@ export default function Home() {
             >
               {t.sampleLesson}
             </h2>
-            <p className="text-ink mt-4 text-[1.375rem] leading-[1.3]">
-              {t.sampleLessonLead}
-            </p>
-            <p className="text-ink-quiet mt-5 text-[1.0625rem] leading-[1.6]">
-              {t.howBody}
-            </p>
+            <p className="text-ink mt-4 text-[1.375rem] leading-[1.3]">{t.sampleLessonLead}</p>
+            <p className="text-ink-quiet mt-5 text-[1.0625rem] leading-[1.6]">{t.howBody}</p>
             <p className="border-line text-ink-quiet mt-6 border-l-[3px] pl-4 text-[0.9375rem] leading-[1.6]">
               {t.howProvenance}
             </p>
@@ -591,14 +594,8 @@ export default function Home() {
               { src: "/app-spell.png", caption: t.shotSpell },
             ].map((shot) => (
               <figure key={shot.src}>
-                <img
-                  src={shot.src}
-                  alt={shot.caption}
-                  className="border-line w-full rounded-[22px] border"
-                />
-                <figcaption className="text-ink-quiet mt-3 text-[0.8125rem] leading-[1.4]">
-                  {shot.caption}
-                </figcaption>
+                <img src={shot.src} alt={shot.caption} className="border-line w-full rounded-[22px] border" />
+                <figcaption className="text-ink-quiet mt-3 text-[0.8125rem] leading-[1.4]">{shot.caption}</figcaption>
               </figure>
             ))}
           </div>
@@ -614,9 +611,7 @@ export default function Home() {
       >
         <div className="container mx-auto grid md:grid-cols-2 gap-12 items-center py-16">
           <div>
-            <h2 className="text-[length:min(1.875rem,13vw)]/[1.2] font-bold mb-4 text-ink">
-              {t.discoverTitle}
-            </h2>
+            <h2 className="text-[length:min(1.875rem,13vw)]/[1.2] font-bold mb-4 text-ink">{t.discoverTitle}</h2>
             <p className="text-lg text-ink-quiet mb-6">{t.discoverText}</p>
             <ul className="space-y-4">
               {t.features.map((item, index) => (
@@ -654,18 +649,14 @@ export default function Home() {
       <section id="contribute" className="bg-laterite px-[32px] py-20 text-white">
         <div className="mx-auto grid max-w-[1200px] gap-12 md:grid-cols-2">
           <div>
-            <p className="text-[0.8125rem] font-semibold tracking-[0.14em] text-white uppercase">
-              {t.communityLabel}
-            </p>
+            <p className="text-[0.8125rem] font-semibold tracking-[0.14em] text-white uppercase">{t.communityLabel}</p>
             <h2
               className="mt-4 font-semibold leading-[1.02] tracking-[-0.02em]"
               style={{ fontSize: "min(clamp(2rem, 4vw, 3.25rem), 13vw)" }}
             >
               {t.joinCommunity}
             </h2>
-            <p className="mt-5 max-w-[46ch] text-[1.0625rem] leading-[1.6] text-white">
-              {t.communityText}
-            </p>
+            <p className="mt-5 max-w-[46ch] text-[1.0625rem] leading-[1.6] text-white">{t.communityText}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a
                 href={RECORD_URL}
@@ -689,9 +680,7 @@ export default function Home() {
             {t.contributeRoles.map((role) => (
               <li key={role.title} className="py-5">
                 <p className="text-[1.125rem] font-semibold">{role.title}</p>
-                <p className="mt-1 text-[0.9375rem] leading-[1.5] text-white">
-                  {role.body}
-                </p>
+                <p className="mt-1 text-[0.9375rem] leading-[1.5] text-white">{role.body}</p>
               </li>
             ))}
           </ul>
@@ -703,9 +692,7 @@ export default function Home() {
           <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr]">
             <div>
               <p className="text-[1.375rem] font-semibold">{t.title}</p>
-              <p className="kbp text-paper/60 mt-2 text-[1.125rem]">
-                {t.footerTagline}
-              </p>
+              <p className="kbp text-paper/60 mt-2 text-[1.125rem]">{t.footerTagline}</p>
               <p className="text-paper mt-6 text-[1.0625rem]">{t.comingSoon}</p>
               <a
                 href={REPO_URL}
@@ -729,9 +716,7 @@ export default function Home() {
                     <li key={link.label}>
                       <a
                         href={link.href}
-                        {...(link.href.startsWith("http")
-                          ? { target: "_blank", rel: "noreferrer" }
-                          : {})}
+                        {...(link.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
                         className="text-paper/85 text-[0.9375rem]"
                       >
                         {link.label}
@@ -742,9 +727,7 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <p className="text-paper/55 mt-12 border-t border-white/15 pt-8 text-[0.875rem]">
-            {t.downloadNow}
-          </p>
+          <p className="text-paper/55 mt-12 border-t border-white/15 pt-8 text-[0.875rem]">{t.downloadNow}</p>
         </div>
       </footer>
     </div>
