@@ -615,13 +615,13 @@ importers:
     dependencies:
       '@fontsource-variable/bricolage-grotesque':
         specifier: ^6.0.0
-        version: 6.0.3
+        version: 6.0.2
       '@fontsource-variable/geist':
         specifier: ^6.0.0
-        version: 6.0.2
+        version: 6.0.1
       '@fontsource/andika':
         specifier: ^6.0.0
-        version: 6.0.3
+        version: 6.0.1
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2135,14 +2135,14 @@ packages:
   '@firebase/webchannel-wrapper@1.0.7':
     resolution: {integrity: sha512-phBFwieDLvkZGYN9CE9ZFNEIoBVksprzsnCzQejCmCHtgwCXReeuRpoEGN9C4EbhONztv8NRV1tau6Rb9pONwQ==}
 
-  '@fontsource-variable/bricolage-grotesque@6.0.3':
-    resolution: {integrity: sha512-vaPBb1TRsju5c9G6yrDN/ALR3qn3TTZYCl7SqBS0Z8kxi4Fok8N8UQWs6kPwExitAiYR+T6Mjz7RzxmQ2nUntg==}
+  '@fontsource-variable/bricolage-grotesque@6.0.2':
+    resolution: {integrity: sha512-anH/jB2zlIkEzkBE07wU9T3EwfdQudh3GYjXM2DByU2auQXc/zYytE9rl4rl8hiA/tp060EgmiDY1SodbKJQDg==}
 
-  '@fontsource-variable/geist@6.0.2':
-    resolution: {integrity: sha512-3yIXCMJPy8zaLUpfw8CryHR5iM+QsVJ56BkYwpU603p3d/9m8IigayEo14uWswYzgs13+pZ3Z22BHyWCj/AdXA==}
+  '@fontsource-variable/geist@6.0.1':
+    resolution: {integrity: sha512-4/ativG71vj54y7bqfHT6PvSzTmKAIQSg8h9ESi0PeSIdCzwrlrcGW/H9P3yE9UkJ3V1ef6U5XSqrZyKzYzgYw==}
 
-  '@fontsource/andika@6.0.3':
-    resolution: {integrity: sha512-fUelvYFZHS2zyCCjU9rXuIXMnNHlaB3OZL0tm1TAf2O6p0ea8bNauavM/FZ3xhBb8KMeGGIZ3RyR6y6uQySXhQ==}
+  '@fontsource/andika@6.0.1':
+    resolution: {integrity: sha512-MpXeTSlZ+aFbUspqXGoL7NHCNwmlpoHuY23arQC0ZnhHiiUU0QjcQ4cm1DYSfxS9glVPvprCDCwUMn6g9pMKoQ==}
 
   '@grpc/grpc-js@1.13.7':
     resolution: {integrity: sha512-Q6KuzM6QCvNbVWOxf9gHCedUUByhVWsfg6QTN/Jk0KJooG5WfJC3HkHDiVGjCmQFo6mhovEX+8B4phpIOaCr/A==}
@@ -11097,11 +11097,11 @@ snapshots:
 
   '@firebase/webchannel-wrapper@1.0.7': {}
 
-  '@fontsource-variable/bricolage-grotesque@6.0.3': {}
+  '@fontsource-variable/bricolage-grotesque@6.0.2': {}
 
-  '@fontsource-variable/geist@6.0.2': {}
+  '@fontsource-variable/geist@6.0.1': {}
 
-  '@fontsource/andika@6.0.3': {}
+  '@fontsource/andika@6.0.1': {}
 
   '@grpc/grpc-js@1.13.7':
     dependencies:
